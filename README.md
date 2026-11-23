@@ -41,9 +41,11 @@ OpenAI-compatible interface, so switching is configuration.
 
 The default `.env.example` points online mode at OpenCode Zen
 (`https://opencode.ai/inference/openai/v1`, model `deepseek-v4.1-flash`) and sets the
-matching token prices for the cost benchmark. To call DeepSeek directly, set
-`VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`, `VULNSCOUT_ONLINE_MODEL=deepseek-chat`,
-and put the key in `DEEPSEEK_API_KEY`.
+matching token prices for the cost benchmark. Zen model calls bill against OpenCode Models
+credits; an OpenCode Go subscription does not cover them, and the Go endpoint requires an
+OpenCode client session header, so it is not usable from this app. To call DeepSeek
+directly, set `VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`,
+`VULNSCOUT_ONLINE_MODEL=deepseek-chat`, and put the key in `DEEPSEEK_API_KEY`.
 
 ## Quick start
 
