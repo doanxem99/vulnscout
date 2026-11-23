@@ -228,6 +228,7 @@ class OSVStore:
     def upsert_kev_json(self, kev_json: dict) -> int:
         entries = kev_json.get("vulnerabilities", [])
         with self._connect() as conn:
+            conn.execute("DELETE FROM kev")
             for entry in entries:
                 conn.execute(
                     "INSERT OR REPLACE INTO kev VALUES (?, ?, ?)",

@@ -98,6 +98,17 @@ def test_sync_enriches_querybatch_stubs_with_full_records(tmp_path: Path):
     assert stored and stored[0].affected_ranges, "stub was not replaced by the full record"
 
 
+def test_kev_sync_replaces_stale_entries(tmp_path: Path):
+    store = _store(tmp_path)
+    kev = json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8"))
+    stale = {"vulnerabilities": [{"cveID": "CVE-1999-0001", "dateAdded": "1999-01-01", "vulnerabilityName": "stale"}]}
+    store.upsert_kev_json(stale)
+    store.upsert_kev_json(kev)
+    with store._connect() as conn:
+        ids = {row[0] for row in conn.execute("SELECT cve_id FROM kev")}
+    assert ids == {item["cveID"] for item in kev["vulnerabilities"]}
+
+
 def test_sync_kev_uses_http_client(tmp_path: Path):
     import httpx
 

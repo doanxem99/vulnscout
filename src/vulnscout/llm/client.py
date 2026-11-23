@@ -93,7 +93,10 @@ class LLMClient:
             raise LLMError(
                 f"{self.base_url} returned HTTP {response.status_code}: {response.text[:300]}"
             )
-        data = response.json()
+        try:
+            data = response.json() if response.content else {}
+        except ValueError as exc:
+            raise LLMError(f"{self.base_url} did not return JSON") from exc
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:

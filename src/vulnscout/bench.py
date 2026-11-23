@@ -50,6 +50,9 @@ def _candidate_packages(store: OSVStore) -> list[Package]:
 
 
 def _matching_section(store: OSVStore, packages: list[Package]) -> dict:
+    # The labels come from the same predicate the pipeline uses, so this measures
+    # consistency through the store and dedupe, not independent semantic accuracy.
+    # shortcut: hand-labelled cases, upgrade when a curated test set exists.
     cases = []
     for package in packages:
         advisories = store.get_advisories_for_package(package.name)
@@ -170,6 +173,7 @@ def _compare_section(findings: list[Finding], client: LLMClient) -> dict:
 def _caching_section(findings: list[Finding], client: LLMClient, cache_db: Path) -> dict:
     if not findings:
         return {"miss_ms": 0.0, "hit_ms": 0.0, "speedup": 0.0}
+    Path(cache_db).unlink(missing_ok=True)
     cache = ResponseCache(cache_db)
     finding = findings[0]
     started = time.perf_counter()

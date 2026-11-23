@@ -52,6 +52,12 @@ def test_parse_reports_missing_include(tmp_path: Path):
         parse_requirements(tmp_path / "main.txt")
 
 
+def test_parse_rejects_includes_when_not_allowed(tmp_path: Path):
+    (tmp_path / "base.txt").write_text("requests==2.25.0\n", encoding="utf-8")
+    with pytest.raises(RequirementParseError, match="not allowed"):
+        parse_requirements_text("-r base.txt", tmp_path, allow_includes=False)
+
+
 def test_parse_fixture_file():
     from pathlib import Path as P
 

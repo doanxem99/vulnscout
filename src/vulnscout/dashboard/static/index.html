@@ -699,6 +699,7 @@ pyspark==2.4.0</textarea>
   var heading = $("results-heading");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var lastScan = null;
+  var scannedRequirements = "";
 
   function mode() {
     var checked = form.querySelector('input[name="mode"]:checked');
@@ -859,6 +860,7 @@ pyspark==2.4.0</textarea>
       online_opt_in: onlineOptIn.checked,
       compression_level: parseInt($("compression").value, 10)
     };
+    scannedRequirements = payload.requirements_text;
     fetch("/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -906,7 +908,7 @@ pyspark==2.4.0</textarea>
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question: question,
-        requirements_text: $("requirements").value,
+        requirements_text: scannedRequirements,
         mode: mode(),
         online_opt_in: onlineOptIn.checked
       })

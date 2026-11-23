@@ -2,10 +2,29 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from vulnscout.models import Advisory, AffectedRange, Finding, Package
 from vulnscout.osv_store import OSVStore
+
+
+def fixed_version_for(
+    version: str, ranges: tuple[AffectedRange, ...], fallback: str | None = None
+) -> str | None:
+    """The nearest fix on the branch that actually affects this installed version."""
+    candidates = []
+    for item in ranges:
+        if item.fixed and is_version_affected(version, (item,)):
+            candidates.append(item.fixed)
+    if not candidates:
+        return fallback
+    try:
+        return str(min(candidates, key=Version))
+    except InvalidVersion:
+        return sorted(candidates)[0]
 
 
 def is_version_affected(version_str: str, ranges: tuple[AffectedRange, ...]) -> bool:
@@ -41,14 +60,14 @@ def is_version_affected(version_str: str, ranges: tuple[AffectedRange, ...]) -> 
     return False
 
 
-def _dedupe_key(advisory: Advisory) -> str:
+def _dedupe_key(advisory: Advisory) -> tuple[str, str]:
     cves = sorted(a for a in advisory.aliases if a.startswith("CVE-"))
-    return cves[0] if cves else advisory.id
+    return (canonicalize_name(advisory.package_name), cves[0] if cves else advisory.id)
 
 
 def _dedupe(findings: list[Finding]) -> list[Finding]:
     """OSV carries the same CVE as GHSA and PYSEC records; keep the richest one."""
-    best: dict[str, Finding] = {}
+    best: dict[tuple[str, str], Finding] = {}
     for finding in findings:
         key = _dedupe_key(finding.advisory)
         current = best.get(key)
@@ -71,11 +90,19 @@ def match_packages(packages: list[Package], store: OSVStore) -> list[Finding]:
             if not advisory.affected_ranges:
                 continue
             if is_version_affected(package.version, advisory.affected_ranges):
+                nearest_fix = fixed_version_for(
+                    package.version, advisory.affected_ranges, advisory.fixed_version
+                )
+                finding_advisory = (
+                    replace(advisory, fixed_version=nearest_fix)
+                    if nearest_fix != advisory.fixed_version
+                    else advisory
+                )
                 findings.append(
                     Finding(
                         package=package,
-                        advisory=advisory,
-                        in_kev=store.is_in_kev(advisory),
+                        advisory=finding_advisory,
+                        in_kev=store.is_in_kev(finding_advisory),
                     )
                 )
     return _dedupe(findings)

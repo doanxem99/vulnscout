@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict
 
 from packaging.version import InvalidVersion, Version
@@ -32,11 +33,15 @@ _CONTRARY_FIX_PHRASES = (
 
 def _fallback(finding: Finding, reason: str = "") -> Explanation:
     advisory = finding.advisory
-    explanation = (
-        f"{advisory.summary} Affects {advisory.package_name} {finding.package.version}."
-    )
     if reason:
-        explanation += f" Explanation withheld: {reason}."
+        explanation = (
+            f"Explanation withheld: {reason}. Read advisory {advisory.id} for the source text."
+        )
+    else:
+        explanation = (
+            "Explanation withheld: the language model was unreachable. "
+            f"Read advisory {advisory.id} for the source text."
+        )
     action = (
         f"Upgrade to {advisory.fixed_version} or later."
         if advisory.fixed_version
@@ -129,6 +134,16 @@ def _validate(finding: Finding, payload: dict, defend: bool) -> str | None:
         for phrase in _CONTRARY_FIX_PHRASES:
             if phrase in prose:
                 return f"output contradicts the published fix ('{phrase}')"
+        if re.search(r"\b(downgrade|downgrading|pin|install)\b", (action or "").lower()):
+            for candidate in re.findall(r"\d+(?:\.\d+){1,3}", action or ""):
+                try:
+                    if Version(candidate) < Version(finding.advisory.fixed_version):
+                        return (
+                            f"action recommends version {candidate}, below the published fix "
+                            f"{finding.advisory.fixed_version}"
+                        )
+                except InvalidVersion:
+                    continue
     return None
 
 

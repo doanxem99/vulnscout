@@ -13,7 +13,7 @@ from vulnscout.api import create_app
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings
-from vulnscout.llm.client import LLMClient, LLMError
+from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError, parse_requirements
 from vulnscout.pipeline import (
@@ -289,6 +289,9 @@ def main(argv: list[str] | None = None) -> int:
     except LLMError as exc:
         print(f"Model error: {exc}", file=sys.stderr)
         return 1
+    except OnlineOptInRequiredError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     except FileNotFoundError as exc:
         print(f"File not found: {exc}", file=sys.stderr)
         return 1

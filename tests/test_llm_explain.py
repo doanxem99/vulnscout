@@ -129,6 +129,16 @@ def test_explain_rejects_advice_not_to_upgrade_when_a_fix_exists():
     assert "contradicts the published fix" in exp.plain_explanation
 
 
+def test_explain_rejects_downgrade_advice():
+    reply = dict(
+        GOOD_REPLY,
+        recommended_action="Install requests 2.20.0 to match the team's pinned version.",
+    )
+    exp = explain_finding(sample_finding(), FakeLLMClient(reply))
+    assert exp.refused is True
+    assert "below the published fix" in exp.plain_explanation
+
+
 def test_compression_levels_shrink_prompt():
     finding = sample_finding()
     prompts = [format_finding_prompt(finding, level) for level in (0, 1, 2)]

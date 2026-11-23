@@ -39,7 +39,7 @@ class ScanRequest(BaseModel):
     requirements_text: str
     mode: Literal["local", "online"] | None = None
     online_opt_in: bool = False
-    compression_level: int | None = None
+    compression_level: Literal[0, 1, 2] | None = None
 
 
 class AskRequest(BaseModel):
@@ -123,6 +123,7 @@ def create_app(
                     if request.compression_level is not None
                     else resolved.compression_level
                 ),
+                allow_includes=False,
             )
         except RequirementParseError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -156,6 +157,7 @@ def create_app(
                 store,
                 client,
                 cache=ResponseCache(settings.db_path),
+                allow_includes=False,
             )
         except RequirementParseError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

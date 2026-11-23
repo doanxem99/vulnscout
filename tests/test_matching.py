@@ -50,6 +50,51 @@ def test_match_packages_against_sqlite_store(tmp_path: Path):
     assert match_packages([patched], store) == []
 
 
+def test_dedupe_keeps_same_cve_across_different_packages(tmp_path: Path):
+    store = OSVStore(tmp_path / "db3.sqlite")
+    store.init_db()
+    from vulnscout.models import Advisory, AffectedRange
+    from vulnscout.osv_store import advisory_from_osv
+
+    raw = {
+        "id": "GHSA-shared-0001",
+        "summary": "shared",
+        "details": "shared",
+        "aliases": ["CVE-2024-0001"],
+        "affected": [
+            {"package": {"name": name, "ecosystem": "PyPI"},
+             "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "9.0"}]}]}
+            for name in ("requests", "urllib3")
+        ],
+    }
+    import json
+
+    with store._connect() as conn:
+        for name in ("requests", "urllib3"):
+            conn.execute(
+                "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+                (raw["id"], json.dumps(raw), "2026-01-01"),
+            )
+            conn.execute("INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, raw["id"]))
+    findings = match_packages(
+        [Package("requests", "1.0", "requests==1.0"), Package("urllib3", "1.0", "urllib3==1.0")],
+        store,
+    )
+    assert {f.package.name for f in findings} == {"requests", "urllib3"}
+
+
+def test_fixed_version_uses_the_matching_branch():
+    from vulnscout.matching import fixed_version_for
+
+    ranges = (
+        AffectedRange(introduced="0", fixed="2.4.6"),
+        AffectedRange(introduced="2.5", fixed="3.1.3"),
+    )
+    assert fixed_version_for("2.4.0", ranges) == "2.4.6"
+    assert fixed_version_for("2.5.1", ranges) == "3.1.3"
+    assert fixed_version_for("9.0.0", ranges, "9.0.0") == "9.0.0"
+
+
 def test_match_dedupes_same_cve_across_ghsa_and_pysec(tmp_path: Path):
     store = OSVStore(tmp_path / "db2.sqlite")
     store.init_db()

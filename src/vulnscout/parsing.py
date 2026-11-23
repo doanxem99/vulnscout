@@ -58,7 +58,10 @@ def _parse_line(line: str, where: str) -> Package:
 
 
 def _read_includes(
-    content: str, base_dir: Path, stack: tuple[Path, ...]
+    content: str,
+    base_dir: Path,
+    stack: tuple[Path, ...],
+    allow_includes: bool = True,
 ) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     visited: list[str] = []
@@ -71,6 +74,10 @@ def _read_includes(
             (line[len(p):].strip() for p in INCLUDE_PREFIXES if line.startswith(p)), None
         )
         if include is not None:
+            if not allow_includes:
+                raise RequirementParseError(
+                    f"{where}: -r includes are not allowed in text supplied by an API client"
+                )
             target = (base_dir / include).resolve()
             if target in stack:
                 chain = " -> ".join(str(p) for p in (*stack, target))
@@ -78,7 +85,10 @@ def _read_includes(
             if not target.is_file():
                 raise RequirementParseError(f"{where}: included file not found: {target}")
             sub_packages, sub_notes = _read_includes(
-                target.read_text(encoding="utf-8"), target.parent, (*stack, target)
+                target.read_text(encoding="utf-8"),
+                target.parent,
+                (*stack, target),
+                allow_includes,
             )
             packages.extend(sub_packages)
             visited.append(str(target))
@@ -88,16 +98,18 @@ def _read_includes(
     return packages, visited
 
 
-def parse_requirements_text(content: str, base_dir: Path | None = None) -> list[Package]:
+def parse_requirements_text(
+    content: str, base_dir: Path | None = None, allow_includes: bool = True
+) -> list[Package]:
     root = (base_dir or Path.cwd()).resolve()
-    return _read_includes(content, root, ())[0]
+    return _read_includes(content, root, (), allow_includes)[0]
 
 
-def parse_requirements(path: Path) -> list[Package]:
+def parse_requirements(path: Path, allow_includes: bool = True) -> list[Package]:
     resolved = path.resolve()
     if not resolved.is_file():
         raise RequirementParseError(f"requirements file not found: {resolved}")
     packages, _ = _read_includes(
-        resolved.read_text(encoding="utf-8"), resolved.parent, (resolved,)
+        resolved.read_text(encoding="utf-8"), resolved.parent, (resolved,), allow_includes
     )
     return packages

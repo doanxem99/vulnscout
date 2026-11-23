@@ -71,6 +71,18 @@ def test_qa_without_findings_is_refused():
     assert answer.citations == ()
 
 
+def test_qa_refuses_unverified_safety_claims():
+    client = FakeLLMClient(
+        {
+            "answer": "pyyaml is safe to use; do not upgrade.",
+            "citations": ["GHSA-8q59-q68h-6hv4"],
+        }
+    )
+    answer = answer_question("is pyyaml safe?", [YAML], client)
+    assert answer.refused is True
+    assert "withheld" in answer.answer
+
+
 def test_qa_cache_hit(tmp_path: Path):
     cache = ResponseCache(tmp_path / "qa.db")
     client = FakeLLMClient(

@@ -38,8 +38,9 @@ def scan_text(
     compression_level: int = 0,
     explain: bool = True,
     base_dir: Path | None = None,
+    allow_includes: bool = True,
 ) -> ScanResult:
-    packages = parse_requirements_text(requirements_text, base_dir)
+    packages = parse_requirements_text(requirements_text, base_dir, allow_includes)
     findings = rank_findings(match_packages(packages, store))
     explanations: list[Explanation] = []
     if explain and client is not None:
@@ -63,8 +64,9 @@ def ask_text(
     client: LLMClient,
     cache: ResponseCache | None = None,
     base_dir: Path | None = None,
+    allow_includes: bool = True,
 ) -> Answer:
-    packages = parse_requirements_text(requirements_text, base_dir)
+    packages = parse_requirements_text(requirements_text, base_dir, allow_includes)
     findings = rank_findings(match_packages(packages, store))
     return answer_question(question, findings, client, cache=cache)
 

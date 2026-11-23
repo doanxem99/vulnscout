@@ -6,6 +6,7 @@ import re
 
 from vulnscout.cache import ResponseCache
 from vulnscout.llm.client import LLMClient, LLMError
+from vulnscout.llm.explain import _CONTRARY_FIX_PHRASES, _SAFE_CLAIMS
 from vulnscout.llm.jsonutil import parse_json_object
 from vulnscout.llm.prompts import PROMPT_VERSION, format_qa_prompt
 from vulnscout.models import Answer, Finding
@@ -65,6 +66,18 @@ def _refused(question: str, findings: list[Finding], reason: str) -> Answer:
     )
 
 
+def _unsafe_answer(text: str, findings: list[Finding]) -> str | None:
+    prose = text.lower()
+    for phrase in _SAFE_CLAIMS:
+        if phrase in prose:
+            return f"the answer claims a matched package is safe ('{phrase}')"
+    if any(finding.advisory.fixed_version for finding in findings):
+        for phrase in _CONTRARY_FIX_PHRASES:
+            if phrase in prose:
+                return f"the answer contradicts the published fix ('{phrase}')"
+    return None
+
+
 def answer_question(
     question: str,
     findings: list[Finding],
@@ -114,6 +127,9 @@ def answer_question(
             return _refused(
                 question, retrieved, "The answer cited an advisory that was not provided."
             )
+        problem = _unsafe_answer(text, retrieved)
+        if problem is not None:
+            return _refused(question, retrieved, f"The answer was withheld: {problem}.")
 
     answer = Answer(
         question=question,

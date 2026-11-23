@@ -1,6 +1,5 @@
 import json
 import re
-from dataclasses import replace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -49,8 +48,7 @@ def _app(tmp_path: Path, client=None):
     store.init_db()
     osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
     store.upsert_advisories_from_osv_batch(PACKAGES, {"results": [osv["results"][0], osv["results"][4]]})
-    settings = load_settings(env_file=tmp_path / "missing.env")
-    settings = replace(settings, db_path=tmp_path / "api.db")
+    settings = Settings(mode="local", db_path=tmp_path / "api.db")
     return create_app(settings, store=store, llm_client=client or PromptAwareClient()), store
 
 
@@ -99,6 +97,23 @@ def test_api_rejects_invalid_requirements(tmp_path: Path):
     response = client.post("/scan", json={"requirements_text": "flask<4.0"})
     assert response.status_code == 400
     assert "unsupported operator" in response.json()["detail"]
+
+
+def test_api_rejects_includes_in_supplied_text(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post("/scan", json={"requirements_text": "-r /etc/passwd"})
+    assert response.status_code == 400
+    assert "not allowed" in response.json()["detail"]
+
+
+def test_api_rejects_invalid_compression_level(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post(
+        "/scan", json={"requirements_text": "requests==2.25.0", "compression_level": 9}
+    )
+    assert response.status_code == 422
 
 
 def test_api_rejects_online_mode_without_deepseek_opt_in(tmp_path: Path):
