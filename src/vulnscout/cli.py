@@ -9,6 +9,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import httpx
+
 from vulnscout.api import create_app
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
@@ -51,6 +53,8 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     if args.kev:
         count = store.sync_kev(url=settings.kev_url)
         print(f"Synced {count} CISA KEV entries into {settings.db_path}")
+        if store.last_kev_source:
+            print(f"KEV source: {store.last_kev_source}")
     if not args.requirements and not args.kev:
         print("Nothing to do: pass -r requirements.txt and/or --kev", file=sys.stderr)
         return 2
@@ -295,6 +299,18 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError as exc:
         print(f"File not found: {exc}", file=sys.stderr)
         return 1
+    except httpx.HTTPError as exc:
+        print(f"Network error while syncing: {exc}", file=sys.stderr)
+        return 1
+    except BrokenPipeError:
+        # A closed pipe (for example `vulnscout scan | head`) is not an error.
+        closer = getattr(sys.stdout, "close", None)
+        if closer is not None:
+            try:
+                closer()
+            except OSError:
+                pass
+        return 0
 
 
 if __name__ == "__main__":

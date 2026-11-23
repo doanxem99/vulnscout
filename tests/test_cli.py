@@ -62,6 +62,39 @@ def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert "Nothing to do" in capsys.readouterr().err
 
 
+def test_cli_reports_network_failure_without_traceback(tmp_path: Path, monkeypatch, capsys):
+    import httpx
+
+    from vulnscout import osv_store
+
+    def boom(self, *_args, **_kwargs):
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(osv_store.OSVStore, "sync_kev", boom)
+    assert main(["sync", "--kev", "--db", str(tmp_path / "net.db")]) == 1
+    err = capsys.readouterr().err
+    assert "Network error" in err
+    assert "Traceback" not in err
+
+
+def test_cli_survives_a_closed_pipe(tmp_path: Path, monkeypatch):
+    import sys
+
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+
+    class ClosedPipe:
+        def write(self, *_args):
+            raise BrokenPipeError
+
+        def flush(self):
+            pass
+
+    monkeypatch.setattr(sys, "stdout", ClosedPipe())
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 0
+
+
 def test_cli_mode_show_and_online_guard(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["mode"]) == 0

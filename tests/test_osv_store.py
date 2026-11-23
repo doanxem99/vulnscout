@@ -109,6 +109,27 @@ def test_kev_sync_replaces_stale_entries(tmp_path: Path):
     assert ids == {item["cveID"] for item in kev["vulnerabilities"]}
 
 
+def test_sync_kev_falls_back_to_the_github_mirror(tmp_path: Path):
+    import httpx
+
+    from vulnscout.osv_store import DEFAULT_KEV_URL, KEV_FALLBACK_URL
+
+    store = _store(tmp_path)
+    kev = json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8"))
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if str(request.url) == DEFAULT_KEV_URL:
+            return httpx.Response(403, text="forbidden")
+        return httpx.Response(200, json=kev)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert store.sync_kev(client=client) == 1
+    assert seen == [DEFAULT_KEV_URL, KEV_FALLBACK_URL]
+    assert store.last_kev_source == KEV_FALLBACK_URL
+
+
 def test_sync_kev_uses_http_client(tmp_path: Path):
     import httpx
 

@@ -56,6 +56,9 @@ Local explanations need Ollama running. Without it, the scan still matches and r
 each explanation is replaced by a deterministic fallback that says the model was
 unreachable. `--no-llm` skips explanation calls entirely.
 
+If `cisa.gov` rejects the KEV download (it can return 403 for some networks), the sync
+falls back to CISA's official GitHub mirror and prints the source it used.
+
 ## CLI
 
 ```bash

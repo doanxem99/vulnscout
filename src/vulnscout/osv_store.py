@@ -19,6 +19,11 @@ from vulnscout.models import Advisory, AffectedRange, Package
 
 OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
+USER_AGENT = "VulnScout/0.1 (local Python dependency scanner)"
+KEV_FALLBACK_URL = (
+    "https://raw.githubusercontent.com/cisagov/kev-data/main/"
+    "known_exploited_vulnerabilities.json"
+)
 
 _AV = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}
 _AC = {"L": 0.77, "H": 0.44}
@@ -120,6 +125,7 @@ class OSVStore:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.last_kev_source: str | None = None
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
@@ -185,7 +191,7 @@ class OSVStore:
             ]
         }
         owned = client is None
-        client = client or httpx.Client(timeout=60)
+        client = client or httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT})
         try:
             response = client.post(OSV_BATCH_URL, json=body)
             response.raise_for_status()
@@ -237,16 +243,30 @@ class OSVStore:
         return len(entries)
 
     def sync_kev(self, client: httpx.Client | None = None, url: str = DEFAULT_KEV_URL) -> int:
+        """Download the KEV catalog; fall back to CISA's official GitHub mirror."""
         owned = client is None
-        client = client or httpx.Client(timeout=120, follow_redirects=True)
+        client = client or httpx.Client(
+            timeout=120, follow_redirects=True, headers={"User-Agent": USER_AGENT}
+        )
+        candidates = [url]
+        if url == DEFAULT_KEV_URL:
+            candidates.append(KEV_FALLBACK_URL)
+        last_error: Exception | None = None
         try:
-            response = client.get(url)
-            response.raise_for_status()
-            data = response.json()
+            for candidate in candidates:
+                try:
+                    response = client.get(candidate)
+                    response.raise_for_status()
+                    data = response.json()
+                except (httpx.HTTPError, ValueError) as exc:
+                    last_error = exc
+                    continue
+                self.last_kev_source = candidate
+                return self.upsert_kev_json(data)
         finally:
             if owned:
                 client.close()
-        return self.upsert_kev_json(data)
+        raise httpx.HTTPError(f"KEV download failed from {candidates}: {last_error}")
 
     def get_advisories_for_package(self, package_name: str) -> list[Advisory]:
         name = canonicalize_name(package_name)
