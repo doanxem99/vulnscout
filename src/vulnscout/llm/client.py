@@ -1,0 +1,116 @@
+"""One OpenAI-compatible client for both Ollama (local) and DeepSeek (online)."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+
+import httpx
+
+from vulnscout.config import Settings
+
+# DeepSeek deepseek-chat list prices, USD per million tokens. Static on purpose:
+# changing vendor prices must not change historical benchmark reports silently.
+PRICE_INPUT_PER_MTOK = 0.14
+PRICE_OUTPUT_PER_MTOK = 0.28
+
+
+class OnlineOptInRequiredError(RuntimeError):
+    pass
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class LLMResponse:
+    content: str
+    prompt_tokens: int
+    completion_tokens: int
+    elapsed_ms: float
+    cost_usd: float
+
+
+class LLMClient:
+    def __init__(self, settings: Settings, http_client: httpx.Client | None = None):
+        self.settings = settings
+        self._client = http_client
+
+    @property
+    def model(self) -> str:
+        return self.settings.online_model if self.settings.is_online else self.settings.local_model
+
+    @property
+    def base_url(self) -> str:
+        base = self.settings.online_base_url if self.settings.is_online else self.settings.local_base_url
+        return base.rstrip("/")
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.settings.is_online:
+            headers["Authorization"] = f"Bearer {self.settings.deepseek_api_key or ''}"
+        return headers
+
+    def chat_json(self, system_prompt: str, user_prompt: str) -> LLMResponse:
+        if self.settings.is_online:
+            if not self.settings.online_opt_in:
+                raise OnlineOptInRequiredError(
+                    "Online mode sends the question and the matched advisories to the DeepSeek API. "
+                    "It stays off until you opt in (VULNSCOUT_ONLINE_OPT_IN=1 or 'vulnscout mode "
+                    "online --opt-in-deepseek')."
+                )
+            if not self.settings.deepseek_api_key:
+                raise OnlineOptInRequiredError(
+                    "Online mode needs DEEPSEEK_API_KEY in .env; DeepSeek receives the question and "
+                    "the matched advisories."
+                )
+
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": 0.0,
+            "max_tokens": 700,
+            "response_format": {"type": "json_object"},
+        }
+        started = time.perf_counter()
+        owned = self._client is None
+        client = self._client or httpx.Client(timeout=120)
+        try:
+            response = client.post(
+                f"{self.base_url}/chat/completions", json=body, headers=self._headers()
+            )
+        except httpx.HTTPError as exc:
+            raise LLMError(f"Cannot reach {self.base_url}: {exc}") from exc
+        finally:
+            if owned:
+                client.close()
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        if response.status_code != 200:
+            raise LLMError(
+                f"{self.base_url} returned HTTP {response.status_code}: {response.text[:300]}"
+            )
+        data = response.json()
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"Unexpected response shape from {self.base_url}") from exc
+        usage = data.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+        completion_tokens = int(usage.get("completion_tokens") or 0)
+        cost = 0.0
+        if self.settings.is_online:
+            cost = (
+                prompt_tokens / 1_000_000 * PRICE_INPUT_PER_MTOK
+                + completion_tokens / 1_000_000 * PRICE_OUTPUT_PER_MTOK
+            )
+        return LLMResponse(
+            content=content,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            elapsed_ms=elapsed_ms,
+            cost_usd=cost,
+        )

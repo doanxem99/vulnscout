@@ -1,0 +1,6 @@
+# VulnScout sample: every pin is a version with published advisories.
+requests==2.25.0
+pyyaml==5.3.1
+jinja2==2.11.2
+urllib3==1.26.4
+pyspark==2.4.0

@@ -1,0 +1,297 @@
+"""SQLite storage for OSV advisories, the CISA KEV list and the LLM cache."""
+
+from __future__ import annotations
+
+import json
+import math
+import sqlite3
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion, Version
+
+from vulnscout.config import DEFAULT_KEV_URL
+from vulnscout.models import Advisory, AffectedRange, Package
+
+OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
+OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
+
+_AV = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}
+_AC = {"L": 0.77, "H": 0.44}
+_UI = {"N": 0.85, "R": 0.62}
+_CIA = {"H": 0.56, "L": 0.22, "N": 0.0}
+
+
+def cvss_v3_base_score(vector: str) -> float | None:
+    """Compute the CVSS v3.1 base score from a vector string. None if unparsable."""
+    if not vector.startswith("CVSS:3"):
+        return None
+    try:
+        m = dict(item.split(":", 1) for item in vector.split("/")[1:])
+        scope = m["S"]
+        pr = {"N": 0.85, "L": 0.62, "H": 0.27}[m["PR"]]
+        if scope == "C":
+            pr = {"N": 0.85, "L": 0.68, "H": 0.5}[m["PR"]]
+        iss = 1 - (1 - _CIA[m["C"]]) * (1 - _CIA[m["I"]]) * (1 - _CIA[m["A"]])
+        impact = 6.42 * iss if scope == "U" else 7.52 * (iss - 0.029) - 3.25 * (iss - 0.02) ** 15
+        exploitability = 8.22 * _AV[m["AV"]] * _AC[m["AC"]] * pr * _UI[m["UI"]]
+    except KeyError:
+        return None
+    if impact <= 0:
+        return 0.0
+    raw = min(impact + exploitability, 10)
+    if scope == "C":
+        raw = min(1.08 * raw, 10)
+    return math.ceil(round(raw * 10, 6)) / 10
+
+
+def _ranges_from_events(events: list[dict]) -> list[AffectedRange]:
+    ranges: list[AffectedRange] = []
+    introduced: str | None = None
+    for event in events:
+        if "introduced" in event:
+            if introduced is not None:
+                ranges.append(AffectedRange(introduced=introduced))
+            introduced = event["introduced"]
+        elif "fixed" in event:
+            ranges.append(AffectedRange(introduced=introduced or "0", fixed=event["fixed"]))
+            introduced = None
+        elif "last_affected" in event:
+            ranges.append(
+                AffectedRange(introduced=introduced or "0", last_affected=event["last_affected"])
+            )
+            introduced = None
+    if introduced is not None:
+        ranges.append(AffectedRange(introduced=introduced))
+    return ranges
+
+
+def _lowest_fixed(ranges: tuple[AffectedRange, ...]) -> str | None:
+    fixed = [r.fixed for r in ranges if r.fixed]
+    if not fixed:
+        return None
+    try:
+        return str(min(fixed, key=Version))
+    except InvalidVersion:
+        return sorted(fixed)[0]
+
+
+def advisory_from_osv(raw: dict, package_name: str) -> Advisory:
+    summary = raw.get("summary") or ""
+    details = raw.get("details") or ""
+    if not summary:
+        summary = next((ln.strip() for ln in details.splitlines() if ln.strip()), "")[:200]
+    score = None
+    for item in raw.get("severity", []):
+        if item.get("type") == "CVSS_V3":
+            score = cvss_v3_base_score(item.get("score", ""))
+            break
+    ranges: list[AffectedRange] = []
+    for affected in raw.get("affected", []):
+        pkg = affected.get("package", {})
+        if pkg.get("ecosystem") != "PyPI":
+            continue
+        if canonicalize_name(pkg.get("name", "")) != package_name:
+            continue
+        for entry in affected.get("ranges", []):
+            if entry.get("type", "ECOSYSTEM") not in ("ECOSYSTEM", "SEMVER"):
+                continue
+            ranges.extend(_ranges_from_events(entry.get("events", [])))
+    label = (raw.get("database_specific") or {}).get("severity")
+    return Advisory(
+        id=raw["id"],
+        package_name=package_name,
+        summary=summary or f"Advisory {raw['id']}",
+        details=details,
+        aliases=tuple(raw.get("aliases", [])),
+        cvss_score=score,
+        affected_ranges=tuple(ranges),
+        fixed_version=_lowest_fixed(tuple(ranges)),
+        references=tuple(r.get("url", "") for r in raw.get("references", []) if r.get("url")),
+        severity_label=str(label).lower() if label else "",
+    )
+
+
+class OSVStore:
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("PRAGMA journal_mode=WAL")
+        return conn
+
+    def init_db(self) -> None:
+        with self._connect() as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS advisories (
+                    id TEXT PRIMARY KEY,
+                    raw_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS package_index (
+                    package_name TEXT NOT NULL,
+                    advisory_id TEXT NOT NULL,
+                    PRIMARY KEY (package_name, advisory_id)
+                );
+                CREATE TABLE IF NOT EXISTS kev (
+                    cve_id TEXT PRIMARY KEY,
+                    date_added TEXT,
+                    raw_json TEXT
+                );
+                CREATE TABLE IF NOT EXISTS cache (
+                    cache_key TEXT PRIMARY KEY,
+                    response_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                """
+            )
+
+    def upsert_advisories_from_osv_batch(
+        self, packages: list[Package], batch_json: dict
+    ) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        rows = batch_json.get("results", [])
+        stored = 0
+        with self._connect() as conn:
+            for package, result in zip(packages, rows):
+                name = canonicalize_name(package.name)
+                for vuln in result.get("vulns", []):
+                    conn.execute(
+                        "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+                        (vuln["id"], json.dumps(vuln), now),
+                    )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, vuln["id"])
+                    )
+                    stored += 1
+        return stored
+
+    def sync_packages(
+        self, packages: list[Package], client: httpx.Client | None = None
+    ) -> int:
+        if not packages:
+            return 0
+        body = {
+            "queries": [
+                {"package": {"name": p.name, "ecosystem": "PyPI"}, "version": p.version}
+                for p in packages
+            ]
+        }
+        owned = client is None
+        client = client or httpx.Client(timeout=60)
+        try:
+            response = client.post(OSV_BATCH_URL, json=body)
+            response.raise_for_status()
+            data = response.json()
+            return self._store_full_records(client, packages, data["results"])
+        finally:
+            if owned:
+                client.close()
+
+    def _store_full_records(
+        self, client: httpx.Client, packages: list[Package], results: list[dict]
+    ) -> int:
+        """querybatch returns stubs without ranges, so fetch each full record once."""
+        stubs = {
+            vuln["id"]: vuln for result in results for vuln in result.get("vulns", [])
+        }
+        full: dict[str, dict] = {}
+
+        def fetch(vuln_id: str) -> tuple[str, dict]:
+            response = client.get(f"{OSV_VULN_URL}/{vuln_id}")
+            response.raise_for_status()
+            return vuln_id, response.json()
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for vuln_id, record in pool.map(fetch, list(stubs)):
+                full[vuln_id] = record
+        enriched = {
+            "results": [
+                {
+                    "vulns": [
+                        full.get(vuln["id"], stubs[vuln["id"]])
+                        for vuln in result.get("vulns", [])
+                    ]
+                }
+                for result in results
+            ]
+        }
+        return self.upsert_advisories_from_osv_batch(packages, enriched)
+
+    def upsert_kev_json(self, kev_json: dict) -> int:
+        entries = kev_json.get("vulnerabilities", [])
+        with self._connect() as conn:
+            for entry in entries:
+                conn.execute(
+                    "INSERT OR REPLACE INTO kev VALUES (?, ?, ?)",
+                    (entry["cveID"], entry.get("dateAdded"), json.dumps(entry)),
+                )
+        return len(entries)
+
+    def sync_kev(self, client: httpx.Client | None = None, url: str = DEFAULT_KEV_URL) -> int:
+        owned = client is None
+        client = client or httpx.Client(timeout=120, follow_redirects=True)
+        try:
+            response = client.get(url)
+            response.raise_for_status()
+            data = response.json()
+        finally:
+            if owned:
+                client.close()
+        return self.upsert_kev_json(data)
+
+    def get_advisories_for_package(self, package_name: str) -> list[Advisory]:
+        name = canonicalize_name(package_name)
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT a.raw_json FROM advisories a "
+                "JOIN package_index p ON p.advisory_id = a.id "
+                "WHERE p.package_name = ? ORDER BY a.id",
+                (name,),
+            ).fetchall()
+        advisories: list[Advisory] = []
+        seen: set[str] = set()
+        for (raw_json,) in rows:
+            raw = json.loads(raw_json)
+            if raw["id"] in seen:
+                continue
+            seen.add(raw["id"])
+            advisories.append(advisory_from_osv(raw, name))
+        return advisories
+
+    def package_names(self) -> list[str]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT package_name FROM package_index ORDER BY package_name"
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def is_in_kev(self, advisory: Advisory) -> bool:
+        cves = (advisory.id, *advisory.aliases)
+        placeholders = ",".join("?" for _ in cves)
+        with self._connect() as conn:
+            row = conn.execute(
+                f"SELECT 1 FROM kev WHERE cve_id IN ({placeholders}) LIMIT 1", cves
+            ).fetchone()
+        return row is not None
+
+    def cache_get(self, key: str) -> dict | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT response_json FROM cache WHERE cache_key = ?", (key,)
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def cache_set(self, key: str, value: dict) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO cache VALUES (?, ?, ?)",
+                (key, json.dumps(value), time.time()),
+            )

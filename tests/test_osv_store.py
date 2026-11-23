@@ -1,0 +1,111 @@
+import json
+from pathlib import Path
+
+from vulnscout.models import Package
+from vulnscout.osv_store import OSVStore, cvss_v3_base_score
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PACKAGES = [
+    Package("requests", "2.25.0", "requests==2.25.0"),
+    Package("pyyaml", "5.3.1", "pyyaml==5.3.1"),
+    Package("jinja2", "2.11.2", "jinja2==2.11.2"),
+    Package("urllib3", "1.26.4", "urllib3==1.26.4"),
+    Package("pyspark", "2.4.0", "pyspark==2.4.0"),
+]
+
+
+def _store(tmp_path: Path) -> OSVStore:
+    store = OSVStore(tmp_path / "vulnscout.db")
+    store.init_db()
+    return store
+
+
+def test_cvss_v3_base_score():
+    assert cvss_v3_base_score("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") == 9.8
+    assert cvss_v3_base_score("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N") == 5.3
+    assert cvss_v3_base_score("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N") is None
+
+
+def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    kev = json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8"))
+
+    assert store.upsert_advisories_from_osv_batch(PACKAGES, osv) == 55
+    assert store.upsert_kev_json(kev) == 1
+
+    requests = store.get_advisories_for_package("Requests")
+    assert any(a.id == "GHSA-9hjg-9r4m-mvj7" for a in requests)
+    yaml = next(a for a in store.get_advisories_for_package("pyyaml") if a.id == "GHSA-8q59-q68h-6hv4")
+    assert yaml.cvss_score == 9.8
+    assert yaml.fixed_version == "5.4"
+    assert yaml.affected_ranges[0].introduced == "0"
+    assert "CVE-2020-14343" in yaml.aliases
+    assert store.is_in_kev(yaml) is False
+
+    spark = next(a for a in store.get_advisories_for_package("pyspark") if a.id == "GHSA-4x9r-j582-cgr8")
+    assert store.is_in_kev(spark) is True
+
+
+def test_ingest_is_idempotent(tmp_path: Path):
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    store.upsert_advisories_from_osv_batch(PACKAGES, osv)
+    store.upsert_advisories_from_osv_batch(PACKAGES, osv)
+    assert len(store.get_advisories_for_package("requests")) == 8
+
+
+def test_sync_packages_uses_http_client(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    records = {v["id"]: v for r in osv["results"] for v in r["vulns"]}
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            seen["body"] = json.loads(request.content)
+            return httpx.Response(200, json=osv)
+        vuln_id = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, json=records[vuln_id])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages(PACKAGES, client=client)
+    assert seen["body"]["queries"][0] == {
+        "package": {"name": "requests", "ecosystem": "PyPI"},
+        "version": "2.25.0",
+    }
+    assert store.get_advisories_for_package("jinja2")
+
+
+def test_sync_enriches_querybatch_stubs_with_full_records(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    full = osv["results"][0]["vulns"][0]
+    stub_batch = {"results": [{"vulns": [{"id": full["id"]}]}]}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            return httpx.Response(200, json=stub_batch)
+        return httpx.Response(200, json=full)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages([Package("requests", "2.25.0", "requests==2.25.0")], client=client)
+    stored = store.get_advisories_for_package("requests")
+    assert stored and stored[0].affected_ranges, "stub was not replaced by the full record"
+
+
+def test_sync_kev_uses_http_client(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    kev = json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8"))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=kev)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert store.sync_kev(client=client) == 1

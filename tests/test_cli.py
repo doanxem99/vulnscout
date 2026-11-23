@@ -1,0 +1,88 @@
+import json
+from pathlib import Path
+
+from vulnscout.cli import main
+from vulnscout.models import Package
+from vulnscout.osv_store import OSVStore
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PACKAGES = [
+    Package("requests", "2.25.0", "requests==2.25.0"),
+    Package("pyspark", "2.4.0", "pyspark==2.4.0"),
+]
+
+
+def _db(tmp_path: Path) -> Path:
+    db = tmp_path / "cli.db"
+    store = OSVStore(db)
+    store.init_db()
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    kev = json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8"))
+    store.upsert_advisories_from_osv_batch(
+        PACKAGES, {"results": [osv["results"][0], osv["results"][4]]}
+    )
+    store.upsert_kev_json(kev)
+    return db
+
+
+def test_cli_scan_json_without_llm(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\npyspark==2.4.0\nflask==3.0.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["findings"]
+    assert payload["findings"][0]["rank"] == 1
+    assert payload["findings"][0]["in_kev"] is True
+    assert payload["no_match"] == ["flask"]
+    assert "does not replace one" in payload["limits_notice"]
+
+
+def test_cli_scan_human_output_shows_sources(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 0
+    out = capsys.readouterr().out
+    assert "VulnScout:" in out
+    assert "Source: https://osv.dev/vulnerability/" in out
+    assert "Limits:" in out
+
+
+def test_cli_rejects_unpinned_requirements(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 1
+    assert "Requirement error" in capsys.readouterr().err
+
+
+def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
+    assert main(["sync", "--db", str(tmp_path / "x.db")]) == 2
+    assert "Nothing to do" in capsys.readouterr().err
+
+
+def test_cli_mode_show_and_online_guard(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["mode"]) == 0
+    assert "Mode: local" in capsys.readouterr().out
+
+    assert main(["mode", "online"]) == 2
+    assert "DeepSeek" in capsys.readouterr().err
+    assert not (tmp_path / ".env").exists()
+
+
+def test_cli_mode_online_requires_and_records_opt_in(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    env = tmp_path / ".env"
+    env.write_text("VULNSCOUT_MODE=local\nDEEPSEEK_API_KEY=sk-test\n", encoding="utf-8")
+    assert main(["mode", "online", "--opt-in-deepseek"]) == 0
+    text = env.read_text(encoding="utf-8")
+    assert "VULNSCOUT_MODE=online" in text
+    assert "VULNSCOUT_ONLINE_OPT_IN=1" in text
+    assert "DeepSeek" in capsys.readouterr().out
+
+    assert main(["mode", "local"]) == 0
+    text = env.read_text(encoding="utf-8")
+    assert "VULNSCOUT_MODE=local" in text
+    assert "VULNSCOUT_ONLINE_OPT_IN=0" in text

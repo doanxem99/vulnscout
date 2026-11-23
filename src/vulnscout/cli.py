@@ -1,0 +1,298 @@
+"""Command line interface for VulnScout."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+from vulnscout.api import create_app
+from vulnscout.bench import run_benchmarks
+from vulnscout.cache import ResponseCache
+from vulnscout.config import Settings, load_settings
+from vulnscout.llm.client import LLMClient, LLMError
+from vulnscout.osv_store import OSVStore
+from vulnscout.parsing import RequirementParseError, parse_requirements
+from vulnscout.pipeline import (
+    LIMITS_NOTICE,
+    explanation_dict,
+    finding_dict,
+    scan_text,
+)
+
+ONLINE_NOTICE = (
+    "Online mode sends the question and the matched advisories to the DeepSeek API "
+    "(https://api.deepseek.com). Your full dependency list is never sent."
+)
+
+
+def _settings(db: str | None) -> Settings:
+    settings = load_settings()
+    return replace(settings, db_path=Path(db)) if db else settings
+
+
+def _store(settings: Settings) -> OSVStore:
+    store = OSVStore(settings.db_path)
+    store.init_db()
+    return store
+
+
+def _cmd_sync(args: argparse.Namespace) -> int:
+    settings = _settings(args.db)
+    store = _store(settings)
+    total = 0
+    if args.requirements:
+        packages = parse_requirements(Path(args.requirements))
+        total = store.sync_packages(packages)
+        print(f"Synced {total} advisories for {len(packages)} packages into {settings.db_path}")
+    if args.kev:
+        count = store.sync_kev(url=settings.kev_url)
+        print(f"Synced {count} CISA KEV entries into {settings.db_path}")
+    if not args.requirements and not args.kev:
+        print("Nothing to do: pass -r requirements.txt and/or --kev", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _cmd_scan(args: argparse.Namespace) -> int:
+    settings = _settings(args.db)
+    store = _store(settings)
+    if args.compression is not None:
+        settings = replace(settings, compression_level=args.compression)
+    result = scan_text(
+        Path(args.requirements).read_text(encoding="utf-8"),
+        store,
+        client=None if args.no_llm else LLMClient(settings),
+        cache=None if args.no_llm else ResponseCache(settings.db_path),
+        compression_level=settings.compression_level,
+        explain=not args.no_llm,
+        base_dir=Path(args.requirements).resolve().parent,
+    )
+    if args.json:
+        payload = {
+            "packages": [{"name": p.name, "version": p.version} for p in result.packages],
+            "no_match": result.no_match,
+            "findings": [
+                finding_dict(
+                    finding,
+                    result.explanations[index] if index < len(result.explanations) else None,
+                )
+                for index, finding in enumerate(result.findings)
+            ],
+            "explanations": [explanation_dict(item) for item in result.explanations],
+            "limits_notice": LIMITS_NOTICE,
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    exploited = sum(1 for finding in result.findings if finding.in_kev)
+    print(
+        f"VulnScout: {len(result.packages)} packages, {len(result.findings)} findings, "
+        f"{exploited} known exploited"
+    )
+    print()
+    for finding in result.findings:
+        stamps = [finding.advisory.severity.upper()]
+        if finding.in_kev:
+            stamps.append("KNOWN EXPLOITED")
+        print(
+            f"{finding.rank:02d}  {finding.package.name} {finding.package.version}  "
+            f"{finding.advisory.id}  [{' / '.join(stamps)}]"
+        )
+        print(f"    {finding.advisory.summary}")
+        print(f"    Why: {'; '.join(finding.reasons)}")
+        if result.explanations:
+            explanation = result.explanations[finding.rank - 1]
+            print(f"    {explanation.plain_explanation}")
+            print(f"    Action: {explanation.recommended_action}")
+            if explanation.refused:
+                print("    Note: explanation withheld by the citation check.")
+        else:
+            print(
+                "    Action: "
+                + (
+                    f"Upgrade to {finding.advisory.fixed_version} or later."
+                    if finding.advisory.fixed_version
+                    else "No fixed version published; mitigate or replace the package."
+                )
+            )
+        source = f"https://osv.dev/vulnerability/{finding.advisory.id}"
+        print(f"    Source: {source}")
+        print()
+    if result.no_match:
+        print(f"No published advisory matched: {', '.join(result.no_match)}")
+        print("No match is not proof of safety.")
+        print()
+    print(f"Limits: {LIMITS_NOTICE}")
+    return 0
+
+
+def _cmd_ask(args: argparse.Namespace) -> int:
+    from vulnscout.pipeline import ask_text
+
+    settings = _settings(args.db)
+    store = _store(settings)
+    answer = ask_text(
+        args.question,
+        Path(args.requirements).read_text(encoding="utf-8"),
+        store,
+        LLMClient(settings),
+        cache=ResponseCache(settings.db_path),
+        base_dir=Path(args.requirements).resolve().parent,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "question": answer.question,
+                    "answer": answer.answer,
+                    "citations": list(answer.citations),
+                    "matched_finding_ids": list(answer.matched_finding_ids),
+                    "refused": answer.refused,
+                },
+                indent=2,
+            )
+        )
+        return 0
+    print(answer.answer)
+    if answer.citations:
+        print(f"Cited: {', '.join(answer.citations)}")
+    if answer.refused:
+        print("The answer could not be verified against the matched advisories.")
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    settings = load_settings()
+    uvicorn.run(create_app(settings), host=args.host, port=args.port)
+    return 0
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    settings = _settings(args.db)
+    store = _store(settings)
+    online = LLMClient(replace(settings, mode="online")) if settings.is_online else None
+    report = run_benchmarks(store, LLMClient(settings), online_client=online)
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def _write_env(key: str, value: str) -> Path:
+    path = Path(".env")
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    pattern = re.compile(rf"^{re.escape(key)}=")
+    replaced = False
+    output = []
+    for line in lines:
+        if pattern.match(line):
+            output.append(f"{key}={value}")
+            replaced = True
+        else:
+            output.append(line)
+    if not replaced:
+        output.append(f"{key}={value}")
+    path.write_text("\n".join(output) + "\n", encoding="utf-8")
+    return path
+
+
+def _cmd_mode(args: argparse.Namespace) -> int:
+    if args.value is None:
+        settings = load_settings()
+        print(f"Mode: {settings.mode}")
+        print(f"Online opt-in: {'yes' if settings.online_opt_in else 'no'}")
+        print(f"Local model: {settings.local_model} at {settings.local_base_url}")
+        print(f"Online model: {settings.online_model} at {settings.online_base_url}")
+        print(
+            "Online mode is off by default. " + ONLINE_NOTICE
+            if settings.mode == "local"
+            else ONLINE_NOTICE
+        )
+        return 0
+    if args.value == "online" and not args.opt_in_deepseek:
+        print(ONLINE_NOTICE, file=sys.stderr)
+        print(
+            "Refusing to enable online mode without --opt-in-deepseek.", file=sys.stderr
+        )
+        return 2
+    path = _write_env("VULNSCOUT_MODE", args.value)
+    if args.value == "online":
+        _write_env("VULNSCOUT_ONLINE_OPT_IN", "1")
+        print(ONLINE_NOTICE)
+    else:
+        _write_env("VULNSCOUT_ONLINE_OPT_IN", "0")
+        print("Mode set to local: matching and explanations stay on this machine.")
+    print(f"Updated {path}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="vulnscout",
+        description="Turn a Python vulnerability scan into a ranked, source-cited action list.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sync = sub.add_parser("sync", help="Download OSV advisories and the CISA KEV list.")
+    sync.add_argument("-r", "--requirements", help="requirements.txt to sync packages for")
+    sync.add_argument("--kev", action="store_true", help="also download the CISA KEV list")
+    sync.add_argument("--db", help="SQLite database path")
+    sync.set_defaults(func=_cmd_sync)
+
+    scan = sub.add_parser("scan", help="Scan a requirements file and rank findings.")
+    scan.add_argument("-r", "--requirements", required=True)
+    scan.add_argument("--db", help="SQLite database path")
+    scan.add_argument("--json", action="store_true", help="print JSON")
+    scan.add_argument("--no-llm", action="store_true", help="skip explanations")
+    scan.add_argument("--compression", type=int, choices=(0, 1, 2), default=None)
+    scan.set_defaults(func=_cmd_scan)
+
+    ask = sub.add_parser("ask", help="Ask a follow-up question about scan findings.")
+    ask.add_argument("-r", "--requirements", required=True)
+    ask.add_argument("-q", "--question", required=True)
+    ask.add_argument("--db", help="SQLite database path")
+    ask.add_argument("--json", action="store_true")
+    ask.set_defaults(func=_cmd_ask)
+
+    serve = sub.add_parser("serve", help="Run the FastAPI server and dashboard.")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.set_defaults(func=_cmd_serve)
+
+    bench = sub.add_parser("bench", help="Run the self-measurement harness.")
+    bench.add_argument("--db", help="SQLite database path")
+    bench.add_argument("--json", action="store_true")
+    bench.set_defaults(func=_cmd_bench)
+
+    mode = sub.add_parser("mode", help="Show or change the model mode.")
+    mode.add_argument("value", nargs="?", choices=("local", "online"))
+    mode.add_argument(
+        "--opt-in-deepseek",
+        action="store_true",
+        help="confirm that matched advisories are sent to the DeepSeek API",
+    )
+    mode.set_defaults(func=_cmd_mode)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except RequirementParseError as exc:
+        print(f"Requirement error: {exc}", file=sys.stderr)
+        return 1
+    except LLMError as exc:
+        print(f"Model error: {exc}", file=sys.stderr)
+        return 1
+    except FileNotFoundError as exc:
+        print(f"File not found: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

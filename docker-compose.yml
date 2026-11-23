@@ -1,0 +1,26 @@
+services:
+  vulnscout:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    # On Linux, reach a model running on the host with:
+    # VULNSCOUT_LOCAL_BASE_URL=http://host.docker.internal:11434/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Optional: run Ollama next to VulnScout instead of on the host.
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama-models:/root/.ollama
+  #   # then set VULNSCOUT_LOCAL_BASE_URL=http://ollama:11434/v1
+  #   # and run: docker compose exec ollama ollama pull qwen2.5:1.5b-instruct
+
+# volumes:
+#   ollama-models:

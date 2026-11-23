@@ -1,0 +1,4698 @@
+{
+ "results": [
+  {
+   "vulns": [
+    {
+     "id": "GHSA-9hjg-9r4m-mvj7",
+     "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+     "details": "### Impact\n\nDue to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs.\n\n### Workarounds\nFor older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on your Requests Session ([docs](https://requests.readthedocs.io/en/latest/api/#requests.Session.trust_env)).\n\n### References\nhttps://github.com/psf/requests/pull/6965\nhttps://seclists.org/fulldisclosure/2025/Jun/2",
+     "aliases": [
+      "CVE-2024-47081",
+      "PYSEC-2026-1872"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-9hjg-9r4m-mvj7"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-47081"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/pull/6965"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/commit/96ba401c1296ab1dda74a2365ef36d88f7d144ef"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-9hjg-9r4m-mvj7"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.32.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-9wx4-h78v-vm56",
+     "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+     "details": "When using a `requests.Session`, if the first request to a given origin is made with `verify=False`, TLS certificate verification may remain disabled for all subsequent requests to that origin, even if `verify=True` is explicitly specified later.\n\nThis occurs because the underlying connection is reused from the session's connection pool, causing the initial TLS verification setting to persist for the lifetime of the pooled connection. As a result, applications may unintentionally send requests without certificate verification, leading to potential man-in-the-middle attacks and compromised confidentiality or integrity.\n\nThis behavior affects versions of `requests` prior to 2.32.0.",
+     "aliases": [
+      "CVE-2024-35195",
+      "PYSEC-2026-1873"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-9wx4-h78v-vm56"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-35195"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/pull/6655"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/commit/a58d7f2ffb4d00b46dca2d70a3932a0b37e22fac"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/psf/requests"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.32.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-gc5v-m9x4-r6x2",
+     "summary": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function",
+     "details": "### Impact\nThe `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one.\n\n### Affected usages\n**Standard usage of the Requests library is not affected by this vulnerability.** Only applications that call `extract_zipped_paths()` directly are impacted.\n\n### Remediation\nUpgrade to at least Requests 2.33.0, where the library now extracts files to a non-deterministic location.\n\nIf developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access.",
+     "aliases": [
+      "CVE-2026-25645",
+      "PYSEC-2026-2275"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:H/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-gc5v-m9x4-r6x2"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-25645"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/commit/66d21cb07bd6255b1280291c4fafb71803cdb3b7"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/psf/requests"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/releases/tag/v2.33.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.33.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-j8r2-6x86-q33q",
+     "summary": "Unintended leak of Proxy-Authorization header in requests",
+     "details": "### Impact\n\nSince Requests v2.3.0, Requests has been vulnerable to potentially leaking `Proxy-Authorization` headers to destination servers, specifically during redirects to an HTTPS origin. This is a product of how `rebuild_proxies` is used to recompute and [reattach the `Proxy-Authorization` header](https://github.com/psf/requests/blob/f2629e9e3c7ce3c3c8c025bcd8db551101cbc773/requests/sessions.py#L319-L328) to requests when redirected. Note this behavior has _only_ been observed to affect proxied requests when credentials are supplied in the URL user information component (e.g. `https://username:password@proxy:8080`).\n\n**Current vulnerable behavior(s):**\n\n1. HTTP \u2192 HTTPS: **leak**\n2. HTTPS \u2192 HTTP: **no leak**\n3. HTTPS \u2192 HTTPS: **leak**\n4. HTTP \u2192 HTTP: **no leak**\n\nFor HTTP connections sent through the proxy, the proxy will identify the header in the request itself and remove it prior to forwarding to the destination server. However when sent over HTTPS, the `Proxy-Authorization` header must be sent in the CONNECT request as the proxy has no visibility into further tunneled requests. This results in Requests forwarding the header to the destination server unintentionally, allowing a malicious actor to potentially exfiltrate those credentials.\n\nThe reason this currently works for HTTPS connections in Requests is the `Proxy-Authorization` header is also handled by urllib3 with our usage of the ProxyManager in adapters.py with [`proxy_manager_for`](https://github.com/psf/requests/blob/f2629e9e3c7ce3c3c8c025bcd8db551101cbc773/requests/adapters.py#L199-L235). This will compute the required proxy headers in `proxy_headers` and pass them to the Proxy Manager, avoiding attaching them directly to the Request object. This will be our preferred option going forward for default usage.\n\n### Patches\nStarting in Requests v2.31.0, Requests will no longer attach this header to redirects with an HTTPS destination. This should have no negative impacts on the default behavior of the l",
+     "aliases": [
+      "CVE-2023-32681",
+      "PYSEC-2023-74"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-j8r2-6x86-q33q"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-32681"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/commit/74ea7cf7a6a27a4eeb2ae24e162bcc942a6706d5"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/psf/requests"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/releases/tag/v2.31.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.3.0"
+          },
+          {
+           "fixed": "2.31.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.10.0",
+        "2.11.0",
+        "2.11.1",
+        "2.12.0",
+        "2.12.1",
+        "2.12.2",
+        "2.12.3",
+        "2.12.4",
+        "2.12.5",
+        "2.13.0",
+        "2.14.0",
+        "2.14.1",
+        "2.14.2",
+        "2.15.0",
+        "2.15.1",
+        "2.16.0",
+        "2.16.1",
+        "2.16.2",
+        "2.16.3",
+        "2.16.4"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2023-74",
+     "summary": "",
+     "details": "Requests is a HTTP library. Since Requests 2.3.0, Requests has been leaking Proxy-Authorization headers to destination servers when redirected to an HTTPS endpoint. This is a product of how we use `rebuild_proxies` to reattach the `Proxy-Authorization` header to requests. For HTTP connections sent through the tunnel, the proxy will identify the header in the request itself and remove it prior to forwarding to the destination server. However when sent over HTTPS, the `Proxy-Authorization` header must be sent in the CONNECT request as the proxy has no visibility into the tunneled request. This results in Requests forwarding proxy credentials to the destination server unintentionally, allowing a malicious actor to potentially exfiltrate sensitive information. This issue has been patched in version 2.31.0.\n\n",
+     "aliases": [
+      "CVE-2023-32681",
+      "GHSA-j8r2-6x86-q33q"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-j8r2-6x86-q33q"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/releases/tag/v2.31.0"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/psf/requests/commit/74ea7cf7a6a27a4eeb2ae24e162bcc942a6706d5"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/AW7HNFGYP44RT3DUDQXG2QT3OEV2PJ7Y/"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "GIT",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "74ea7cf7a6a27a4eeb2ae24e162bcc942a6706d5"
+          }
+         ]
+        },
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.3.0"
+          },
+          {
+           "fixed": "2.31.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.10.0",
+        "2.11.0",
+        "2.11.1",
+        "2.12.0",
+        "2.12.1",
+        "2.12.2",
+        "2.12.3",
+        "2.12.4",
+        "2.12.5",
+        "2.13.0",
+        "2.14.0",
+        "2.14.1",
+        "2.14.2",
+        "2.15.0",
+        "2.15.1",
+        "2.16.0",
+        "2.16.1",
+        "2.16.2",
+        "2.16.3",
+        "2.16.4"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1872",
+     "summary": "Requests vulnerable to .netrc credentials leak via malicious URLs",
+     "details": "### Impact\n\nDue to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs.\n\n### Workarounds\nFor older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on your Requests Session ([docs](https://requests.readthedocs.io/en/latest/api/#requests.Session.trust_env)).\n\n### References\nhttps://github.com/psf/requests/pull/6965\nhttps://seclists.org/fulldisclosure/2025/Jun/2",
+     "aliases": [
+      "CVE-2024-47081",
+      "GHSA-9hjg-9r4m-mvj7"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-9hjg-9r4m-mvj7"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-47081"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/pull/6965"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/psf/requests/commit/96ba401c1296ab1dda74a2365ef36d88f7d144ef"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/psf/requests"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.32.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1873",
+     "summary": "Requests `Session` object does not verify requests after making first request with verify=False",
+     "details": "When using a `requests.Session`, if the first request to a given origin is made with `verify=False`, TLS certificate verification may remain disabled for all subsequent requests to that origin, even if `verify=True` is explicitly specified later.\n\nThis occurs because the underlying connection is reused from the session's connection pool, causing the initial TLS verification setting to persist for the lifetime of the pooled connection. As a result, applications may unintentionally send requests without certificate verification, leading to potential man-in-the-middle attacks and compromised confidentiality or integrity.\n\nThis behavior affects versions of `requests` prior to 2.32.0.",
+     "aliases": [
+      "CVE-2024-35195",
+      "GHSA-9wx4-h78v-vm56"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-9wx4-h78v-vm56"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-35195"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/psf/requests/pull/6655"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/psf/requests/commit/a58d7f2ffb4d00b46dca2d70a3932a0b37e22fac"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/psf/requests"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.32.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-2275",
+     "summary": "",
+     "details": "Requests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one. Standard usage of the Requests library is not affected by this vulnerability. Only applications that call `extract_zipped_paths()` directly are impacted. Starting in version 2.33.0, the library extracts files to a non-deterministic location. If developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access.",
+     "aliases": [
+      "CVE-2026-25645",
+      "GHSA-gc5v-m9x4-r6x2"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/psf/requests/releases/tag/v2.33.0"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/psf/requests/security/advisories/GHSA-gc5v-m9x4-r6x2"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/psf/requests/commit/66d21cb07bd6255b1280291c4fafb71803cdb3b7"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "requests",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.33.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.0.1",
+        "0.10.0",
+        "0.10.1",
+        "0.10.2",
+        "0.10.3",
+        "0.10.4",
+        "0.10.6",
+        "0.10.7",
+        "0.10.8",
+        "0.11.1",
+        "0.11.2",
+        "0.12.0",
+        "0.12.01",
+        "0.12.1",
+        "0.13.0",
+        "0.13.1",
+        "0.13.2",
+        "0.13.3",
+        "0.13.4",
+        "0.13.5"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "vulns": [
+    {
+     "id": "GHSA-8q59-q68h-6hv4",
+     "summary": "Improper Input Validation in PyYAML",
+     "details": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader. Applications that use the library to process untrusted input may be vulnerable to this flaw. This flaw allows an attacker to execute arbitrary code on the system by abusing the python/object/new constructor. This flaw is due to an incomplete fix for CVE-2020-1747.",
+     "aliases": [
+      "CVE-2020-14343",
+      "PYSEC-2021-142"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "CRITICAL"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-14343"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/SeldonIO/seldon-core/issues/2252"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/yaml/pyyaml/issues/420"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/yaml/pyyaml/issues/420#issuecomment-663673966"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/yaml/pyyaml/commit/a001f2782501ad2d24986959f0239a354675f9dc"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyyaml",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "5.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "3.01",
+        "3.02",
+        "3.03",
+        "3.04",
+        "3.05",
+        "3.06",
+        "3.07",
+        "3.08",
+        "3.09",
+        "3.10",
+        "3.11",
+        "3.12",
+        "3.13",
+        "3.13b1",
+        "3.13rc1",
+        "4.2b1",
+        "4.2b2",
+        "4.2b4",
+        "5.1",
+        "5.1.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2021-142",
+     "summary": "",
+     "details": "A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader. Applications that use the library to process untrusted input may be vulnerable to this flaw. This flaw allows an attacker to execute arbitrary code on the system by abusing the python/object/new constructor. This flaw is due to an incomplete fix for CVE-2020-1747.",
+     "aliases": [
+      "CVE-2020-14343",
+      "GHSA-8q59-q68h-6hv4"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "REPORT",
+       "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1860466"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-8q59-q68h-6hv4"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyyaml",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "5.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "3.01",
+        "3.02",
+        "3.03",
+        "3.04",
+        "3.05",
+        "3.06",
+        "3.07",
+        "3.08",
+        "3.09",
+        "3.10",
+        "3.11",
+        "3.12",
+        "3.13",
+        "3.13b1",
+        "3.13rc1",
+        "4.2b1",
+        "4.2b2",
+        "4.2b4",
+        "5.1",
+        "5.1.1"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "vulns": [
+    {
+     "id": "GHSA-cpwx-vrp4-4pq7",
+     "summary": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method",
+     "details": "An oversight in how the Jinja sandboxed environment interacts with the `|attr` filter allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates.\n\nJinja's sandbox does catch calls to `str.format` and ensures they don't escape the sandbox. However, it's possible to use the `|attr` filter to get a reference to a string's plain format method, bypassing the sandbox. After the fix, the `|attr` filter no longer bypasses the environment's attribute lookup.",
+     "aliases": [
+      "CVE-2025-27516",
+      "PYSEC-2026-1471"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-cpwx-vrp4-4pq7"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27516"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/commit/90457bbf33b8662926ae65cdde4c4c32e756e403"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/releases/tag/3.1.6"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.6"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-g3rq-g295-4j3m",
+     "summary": "Regular Expression Denial of Service (ReDoS) in Jinja2",
+     "details": "This affects the package jinja2 from 0.0.0 and before 2.11.3. The ReDOS vulnerability of the regex is mainly due to the sub-pattern [a-zA-Z0-9._-]+.[a-zA-Z0-9._-]+ This issue can be mitigated by Markdown to format user content instead of the urlize filter, or by implementing request timeouts and limiting process memory.",
+     "aliases": [
+      "CVE-2020-28493",
+      "PYSEC-2021-66",
+      "SNYK-PYTHON-JINJA2-1012994"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-28493"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/pull/1343"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/commit/15ef8f09b659f9100610583938005a7a10472d4d"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-g3rq-g295-4j3m"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.11.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1",
+        "2.5.2"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-h5c8-rqwp-cp95",
+     "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+     "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing spaces. XML/HTML attributes cannot contain spaces, as each would then be interpreted as a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. Note that accepting keys as user input is not common or a particularly intended use case of the `xmlattr` filter, and an application doing so should already be verifying what keys are provided regardless of this fix.",
+     "aliases": [
+      "CVE-2024-22195",
+      "PYSEC-2026-1473"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h5c8-rqwp-cp95"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-22195"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/releases/tag/3.1.3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-h75v-3vvj-5mfj",
+     "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+     "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing non-attribute characters. XML/HTML attributes cannot contain spaces, `/`, `>`, or `=`, as each would then be interpreted as starting a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. The fix for the previous GHSA-h5c8-rqwp-cp95 CVE-2024-22195 only addressed spaces but not other characters.\n\nAccepting keys as user input is now explicitly considered an unintended use case of the `xmlattr` filter, and code that does so without otherwise validating the input should be flagged as insecure, regardless of Jinja version. Accepting _values_ as user input continues to be safe.",
+     "aliases": [
+      "CVE-2024-34064",
+      "PYSEC-2026-1474"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h75v-3vvj-5mfj"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-34064"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/commit/0668239dc6b44ef38e7a6c9f91f312fd4ca581cb"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2024/12/msg00009.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-q2x7-8rv6-6q7h",
+     "summary": "Jinja has a sandbox breakout through indirect reference to format method",
+     "details": "An oversight in how the Jinja sandboxed environment detects calls to `str.format` allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates.\n\nJinja's sandbox does catch calls to `str.format` and ensures they don't escape the sandbox. However, it's possible to store a reference to a malicious string's `format` method, then pass that to a filter that calls it. No such filters are built-in to Jinja, but could be present through custom filters in an application. After the fix, such indirect calls are also handled by the sandbox.",
+     "aliases": [
+      "CVE-2024-56326",
+      "PYSEC-2026-1475"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-q2x7-8rv6-6q7h"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-56326"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/commit/48b0687e05a5466a91cd5812d604fa37ad0943b4"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/releases/tag/3.1.5"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.5"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2021-66",
+     "summary": "",
+     "details": "This affects the package jinja2 from 0.0.0 and before 2.11.3. The ReDoS vulnerability is mainly due to the `_punctuation_re regex` operator and its use of multiple wildcards. The last wildcard is the most exploitable as it searches for trailing punctuation. This issue can be mitigated by Markdown to format user content instead of the urlize filter, or by implementing request timeouts and limiting process memory.",
+     "aliases": [
+      "CVE-2020-28493",
+      "GHSA-g3rq-g295-4j3m",
+      "SNYK-PYTHON-JINJA2-1012994"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/blob/ab81fd9c277900c85da0c322a2ff9d68a235b2e6/src/jinja2/utils.py%23L20"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/pull/1343"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://snyk.io/vuln/SNYK-PYTHON-JINJA2-1012994"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/PVAKCOO7VBVUBM3Q6CBBTPBFNP5NDXF4/"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-g3rq-g295-4j3m"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.11.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0rc1",
+        "2.0",
+        "2.1",
+        "2.1.1",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1",
+        "2.5.2",
+        "2.5.3",
+        "2.5.4",
+        "2.5.5",
+        "2.6",
+        "2.7",
+        "2.7.1",
+        "2.7.2"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1471",
+     "summary": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method",
+     "details": "An oversight in how the Jinja sandboxed environment interacts with the `|attr` filter allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates.\n\nJinja's sandbox does catch calls to `str.format` and ensures they don't escape the sandbox. However, it's possible to use the `|attr` filter to get a reference to a string's plain format method, bypassing the sandbox. After the fix, the `|attr` filter no longer bypasses the environment's attribute lookup.",
+     "aliases": [
+      "CVE-2025-27516",
+      "GHSA-cpwx-vrp4-4pq7"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-cpwx-vrp4-4pq7"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27516"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/pallets/jinja/commit/90457bbf33b8662926ae65cdde4c4c32e756e403"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2025/04/msg00022.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.6"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1473",
+     "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+     "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing spaces. XML/HTML attributes cannot contain spaces, as each would then be interpreted as a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. Note that accepting keys as user input is not common or a particularly intended use case of the `xmlattr` filter, and an application doing so should already be verifying what keys are provided regardless of this fix.",
+     "aliases": [
+      "CVE-2024-22195",
+      "GHSA-h5c8-rqwp-cp95"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h5c8-rqwp-cp95"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-22195"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/releases/tag/3.1.3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1474",
+     "summary": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter",
+     "details": "The `xmlattr` filter in affected versions of Jinja accepts keys containing non-attribute characters. XML/HTML attributes cannot contain spaces, `/`, `>`, or `=`, as each would then be interpreted as starting a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. The fix for the previous GHSA-h5c8-rqwp-cp95 CVE-2024-22195 only addressed spaces but not other characters.\n\nAccepting keys as user input is now explicitly considered an unintended use case of the `xmlattr` filter, and code that does so without otherwise validating the input should be flagged as insecure, regardless of Jinja version. Accepting _values_ as user input continues to be safe.",
+     "aliases": [
+      "CVE-2024-34064",
+      "GHSA-h75v-3vvj-5mfj"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-h75v-3vvj-5mfj"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-34064"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/pallets/jinja/commit/0668239dc6b44ef38e7a6c9f91f312fd4ca581cb"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2024/12/msg00009.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1475",
+     "summary": "Jinja has a sandbox breakout through indirect reference to format method",
+     "details": "An oversight in how the Jinja sandboxed environment detects calls to `str.format` allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates.\n\nJinja's sandbox does catch calls to `str.format` and ensures they don't escape the sandbox. However, it's possible to store a reference to a malicious string's `format` method, then pass that to a filter that calls it. No such filters are built-in to Jinja, but could be present through custom filters in an application. After the fix, such indirect calls are also handled by the sandbox.",
+     "aliases": [
+      "CVE-2024-56326",
+      "GHSA-q2x7-8rv6-6q7h"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/security/advisories/GHSA-q2x7-8rv6-6q7h"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-56326"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/pallets/jinja/commit/48b0687e05a5466a91cd5812d604fa37ad0943b4"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/pallets/jinja"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pallets/jinja/releases/tag/3.1.5"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "jinja2",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.5"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0",
+        "2.0rc1",
+        "2.1",
+        "2.1.1",
+        "2.10",
+        "2.10.1",
+        "2.10.2",
+        "2.10.3",
+        "2.11.0",
+        "2.11.1",
+        "2.11.2",
+        "2.11.3",
+        "2.2",
+        "2.2.1",
+        "2.3",
+        "2.3.1",
+        "2.4",
+        "2.4.1",
+        "2.5",
+        "2.5.1"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "vulns": [
+    {
+     "id": "GHSA-2xpw-w6gg-jr37",
+     "summary": "urllib3 streaming API improperly handles highly compressed data",
+     "details": "### Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.5.0/advanced-usage.html#streaming-and-i-o) is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once.\n\nWhen streaming a compressed response, urllib3 can perform decoding or decompression based on the HTTP `Content-Encoding` header (e.g., `gzip`, `deflate`, `br`, or `zstd`). The library must read compressed data from the network and decompress it until the requested chunk size is met. Any resulting decompressed data that exceeds the requested amount is held in an internal buffer for the next read operation.\n\nThe decompression logic could cause urllib3 to fully decode a small amount of highly compressed data in a single operation. This can result in excessive resource consumption (high CPU usage and massive memory allocation for the decompressed data; CWE-409) on the client side, even if the application only requested a small chunk of data.\n\n\n### Affected usages\n\nApplications and libraries using urllib3 version 2.5.0 and earlier to stream large compressed responses or content from untrusted sources.\n\n`stream()`, `read(amt=256)`, `read1(amt=256)`, `read_chunked(amt=256)`, `readinto(b)` are examples of `urllib3.HTTPResponse` method calls using the affected logic unless decoding is disabled explicitly.\n\n\n### Remediation\n\nUpgrade to at least urllib3 v2.6.0 in which the library avoids decompressing data that exceeds the requested amount.\n\nIf your environment contains a package facilitating the Brotli encoding, upgrade to at least Brotli 1.2.0 or brotlicffi 1.2.0.0 too. These versions are enforced by the `urllib3[brotli]` extra in the patched versions of urllib3.\n\n\n### Credits\n\nThe issue was reported by @Cycloctane.\nSupplemental information was provided by @stamparm during a security audit performed by [7ASecurity](https://7asecurity.com/) and facilitated by [OSTIF](https://ostif.org/).",
+     "aliases": [
+      "CVE-2025-66471",
+      "PYSEC-2026-1994"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-2xpw-w6gg-jr37"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-66471"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/c19571de34c47de3a766541b041637ba5f716ed7"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/d0fde3672e4a4093f7587858dccfc298eb66e46c"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-2xpw-w6gg-jr37"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.0"
+          },
+          {
+           "fixed": "2.6.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15",
+        "1.15.1",
+        "1.16",
+        "1.17",
+        "1.18",
+        "1.18.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-34jh-p97f-mpxf",
+     "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+     "details": "When using urllib3's proxy support with `ProxyManager`, the `Proxy-Authorization` header is only sent to the configured proxy, as expected.\n\nHowever, when sending HTTP requests *without* using urllib3's proxy support, it's possible to accidentally configure the `Proxy-Authorization` header even though it won't have any effect as the request is not using a forwarding proxy or a tunneling proxy. In those cases, urllib3 doesn't treat the `Proxy-Authorization` HTTP header as one carrying authentication material and thus doesn't strip the header on cross-origin redirects.\n\nBecause this is a highly unlikely scenario, we believe the severity of this vulnerability is low for almost all users. Out of an abundance of caution urllib3 will automatically strip the `Proxy-Authorization` header during cross-origin redirects to avoid the small chance that users are doing this on accident.\n\nUsers should use urllib3's proxy support or disable automatic redirects to achieve safe processing of the `Proxy-Authorization` header, but we still decided to strip the header by default in order to further protect users who aren't using the correct approach.\n\n## Affected usages\n\nWe believe the number of usages affected by this advisory is low. It requires all of the following to be true to be exploited:\n\n* Setting the `Proxy-Authorization` header without using urllib3's built-in proxy support.\n* Not disabling HTTP redirects.\n* Either not using an HTTPS origin server or for the proxy or target origin to redirect to a malicious origin.\n\n## Remediation\n\n* Using the `Proxy-Authorization` header with urllib3's `ProxyManager`.\n* Disabling HTTP redirects using `redirects=False` when sending requests.\n* Not using the `Proxy-Authorization` header.",
+     "aliases": [
+      "CVE-2024-37891",
+      "PYSEC-2026-1995"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-34jh-p97f-mpxf"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-37891"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/40b6d1605814dd1db0a46e202d6e56f2e4c9a468"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/accff72ecc2f6cf5a76d9570198a93ac7c90270e"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.19"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      },
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0.0",
+        "2.0.1",
+        "2.0.2",
+        "2.0.3",
+        "2.0.4",
+        "2.0.5",
+        "2.0.6",
+        "2.0.7",
+        "2.1.0",
+        "2.2.0",
+        "2.2.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-38jv-5279-wg99",
+     "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+     "details": "### Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.6.2/advanced-usage.html#streaming-and-i-o) is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once.\n\nurllib3 can perform decoding or decompression based on the HTTP `Content-Encoding` header (e.g., `gzip`, `deflate`, `br`, or `zstd`). When using the streaming API, the library decompresses only the necessary bytes, enabling partial content consumption.\n\nHowever, for HTTP redirect responses, the library would read the entire response body to drain the connection and decompress the content unnecessarily. This decompression occurred even before any read methods were called, and configured read limits did not restrict the amount of decompressed data. As a result, there was no safeguard against decompression bombs. A malicious server could exploit this to trigger excessive resource consumption on the client (high CPU usage and large memory allocations for decompressed data; CWE-409).\n\n### Affected usages\n\nApplications and libraries using urllib3 version 2.6.2 and earlier to stream content from untrusted sources by setting `preload_content=False` when they do not disable redirects.\n\n\n### Remediation\n\nUpgrade to at least urllib3 v2.6.3 in which the library does not decode content of redirect responses when `preload_content=False`.\n\nIf upgrading is not immediately possible, disable [redirects](https://urllib3.readthedocs.io/en/2.6.2/user-guide.html#retrying-requests) by setting `redirect=False` for requests to untrusted source.",
+     "aliases": [
+      "CVE-2026-21441",
+      "PYSEC-2026-1996"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-38jv-5279-wg99"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-21441"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/8864ac407bba8607950025e0979c4c69bc7abc7b"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2026/01/msg00017.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.22"
+          },
+          {
+           "fixed": "2.6.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.22",
+        "1.23",
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-8988-9cw3-xx77",
+     "summary": "urllib3: HTTPS proxy TLS configuration may be ignored or overridden",
+     "details": "## Impact\n\nurllib3 supports configuring TLS independently for an HTTPS proxy and the target server.\n\n`proxy_ssl_context`, `proxy_assert_hostname`, and `proxy_assert_fingerprint` configure the TLS connection to the proxy. `ssl_context` and the other target-specific TLS parameters configure the connection to the target server.\n\nIn urllib3 versions 1.26.0 through 2.7.0, these configurations were not consistently separated. Depending on the proxy mode, urllib3 could:\n\n1. Ignore `proxy_ssl_context` and use the target server's SSL context for the TLS connection to an HTTPS forwarding proxy.\n2. Override the HTTPS proxy's certificate-verification policy with the target server's certificate-verification policy.\n3. Apply target-specific SNI, hostname assertions, certificate fingerprint assertions, or TLS client credentials to the TLS connection to an HTTPS forwarding proxy.\n\nIn particular, configuring `cert_reqs=\"CERT_NONE\"` for a target server could overwrite the `verify_mode` of the SSL context configured for the HTTPS proxy. This modification occurred in place and persisted on the context object, potentially disabling proxy certificate verification for later connections that reused the same context.\n\nAn attacker able to intercept the connection to an HTTPS proxy may be able to impersonate the proxy when the effective proxy TLS configuration disables certificate verification or otherwise accepts the attacker's certificate. This may occur, for example, when the target server's trust or identity policy is incorrectly applied to the proxy connection.\n\nWhen HTTPS forwarding is enabled, an impersonated proxy can observe or modify forwarded requests and responses, potentially exposing credentials, authentication tokens, request bodies, response data, and other sensitive information.\n\nA TLS client certificate intended for the target server may also be presented to the proxy or to an attacker impersonating it. This can disclose the client's identity and provide proof of possession ",
+     "aliases": [
+      "CVE-2026-97687",
+      "PYSEC-2026-4175"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-8988-9cw3-xx77"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-97687"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/pull/5093"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/07408cec79d1856d81bb42c74a904a24fdb9e465"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/b6447295fff7b38fdffc67e0df9712d60cef3cc3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.26.0"
+          },
+          {
+           "fixed": "2.8.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.26.0",
+        "1.26.1",
+        "1.26.10",
+        "1.26.11",
+        "1.26.12",
+        "1.26.13",
+        "1.26.14",
+        "1.26.15",
+        "1.26.16",
+        "1.26.17",
+        "1.26.18",
+        "1.26.19",
+        "1.26.2",
+        "1.26.20",
+        "1.26.3",
+        "1.26.4",
+        "1.26.5",
+        "1.26.6",
+        "1.26.7",
+        "1.26.8"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-g4mx-q9vg-27p4",
+     "summary": "urllib3's request body not stripped after redirect from 303 status changes request method to GET",
+     "details": "urllib3 previously wouldn't remove the HTTP request body when an HTTP redirect response using status 303 \"See Other\" after the request had its method changed from one that could accept a request body (like `POST`) to `GET` as is required by HTTP RFCs. Although the behavior of removing the request body is not specified in the section for redirects, it can be inferred by piecing together information from different sections and we have observed the behavior in other major HTTP client implementations like curl and web browsers.\n\nFrom [RFC 9110 Section 9.3.1](https://www.rfc-editor.org/rfc/rfc9110.html#name-get):\n\n> A client SHOULD NOT generate content in a GET request unless it is made directly to an origin server that has previously indicated, in or out of band, that such a request has a purpose and will be adequately supported.\n\n## Affected usages\n\nBecause the vulnerability requires a previously trusted service to become compromised in order to have an impact on confidentiality we believe the exploitability of this vulnerability is low. Additionally, many users aren't putting sensitive data in HTTP request bodies, if this is the case then this vulnerability isn't exploitable.\n\nBoth of the following conditions must be true to be affected by this vulnerability:\n\n* If you're using urllib3 and submitting sensitive information in the HTTP request body (such as form data or JSON)\n* The origin service is compromised and starts redirecting using 303 to a malicious peer or the redirected-to service becomes compromised.\n\n## Remediation\n\nYou can remediate this vulnerability with any of the following steps:\n\n* Upgrade to a patched version of urllib3 (v1.26.18 or v2.0.7)\n* Disable redirects for services that you aren't expecting to respond with redirects with `redirects=False`.\n* Disable automatic redirects with `redirects=False` and handle 303 redirects manually by stripping the HTTP request body.",
+     "aliases": [
+      "CVE-2023-45803",
+      "PYSEC-2023-212"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:A/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:A/AC:L/AT:P/PR:H/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-g4mx-q9vg-27p4"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-45803"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/4e50fbc5db74e32cabd5ccc1ab81fc103adfe0b3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/4e98d57809dacab1cbe625fddeec1a290c478ea9"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/b594c5ceaca38e1ac215f916538fb128e3526a36"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.0.7"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0.0",
+        "2.0.1",
+        "2.0.2",
+        "2.0.3",
+        "2.0.4",
+        "2.0.5",
+        "2.0.6"
+       ]
+      },
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.18"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-gm62-xv2j-4w53",
+     "summary": "urllib3 allows an unbounded number of links in the decompression chain",
+     "details": "## Impact\n\nurllib3 supports chained HTTP encoding algorithms for response content according to RFC 9110 (e.g., `Content-Encoding: gzip, zstd`).\n\nHowever, the number of links in the decompression chain was unbounded allowing a malicious server to insert a virtually unlimited number of compression steps leading to high CPU usage and massive memory allocation for the decompressed data.\n\n\n## Affected usages\n\nApplications and libraries using urllib3 version 2.5.0 and earlier for HTTP requests to untrusted sources unless they disable content decoding explicitly.\n\n\n## Remediation\n\nUpgrade to at least urllib3 v2.6.0 in which the library limits the number of links to 5.\n\nIf upgrading is not immediately possible, use [`preload_content=False`](https://urllib3.readthedocs.io/en/2.5.0/advanced-usage.html#streaming-and-i-o) and ensure that `resp.headers[\"content-encoding\"]` contains a safe number of encodings before reading the response content.",
+     "aliases": [
+      "CVE-2025-66418",
+      "PYSEC-2026-1998"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-gm62-xv2j-4w53"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-66418"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/24d7b67eac89f94e11003424bcf0d8f7b72222a8"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.24"
+          },
+          {
+           "fixed": "2.6.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.10",
+        "1.26.11"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-pq67-6m6q-mj2v",
+     "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+     "details": "urllib3 handles redirects and retries using the same mechanism, which is controlled by the `Retry` object. The most common way to disable redirects is at the request level, as follows:\n\n```python\nresp = urllib3.request(\"GET\", \"https://httpbin.org/redirect/1\", redirect=False)\nprint(resp.status)\n# 302\n```\n\nHowever, it is also possible to disable redirects, for all requests, by instantiating a `PoolManager` and specifying `retries` in a way that disable redirects:\n\n```python\nimport urllib3\n\nhttp = urllib3.PoolManager(retries=0)  # should raise MaxRetryError on redirect\nhttp = urllib3.PoolManager(retries=urllib3.Retry(redirect=0))  # equivalent to the above\nhttp = urllib3.PoolManager(retries=False)  # should return the first response\n\nresp = http.request(\"GET\", \"https://httpbin.org/redirect/1\")\n```\n\nHowever, the `retries` parameter is currently ignored, which means all the above examples don't disable redirects.\n\n## Affected usages\n\nPassing `retries` on `PoolManager` instantiation to disable redirects or restrict their number.\n\nBy default, requests and botocore users are not affected.\n\n## Impact\n\nRedirects are often used to exploit SSRF vulnerabilities. An application attempting to mitigate SSRF or open redirect vulnerabilities by disabling redirects at the PoolManager level will remain vulnerable.\n\n## Remediation\n\nYou can remediate this vulnerability with the following steps:\n\n * Upgrade to a patched version of urllib3. If your organization would benefit from the continued support of urllib3 1.x, please contact [sethmichaellarson@gmail.com](mailto:sethmichaellarson@gmail.com) to discuss sponsorship or contribution opportunities.\n * Disable redirects at the `request()` level instead of the `PoolManager()` level.",
+     "aliases": [
+      "CVE-2025-50181",
+      "PYSEC-2026-1999"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-pq67-6m6q-mj2v"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-50181"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/f05b1329126d5be6de501f9d1e3e36738bc08857"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/releases/tag/2.5.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.5.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-q2q7-5pp4-w6pg",
+     "summary": "Catastrophic backtracking in URL authority parser when passed URL containing many @ characters",
+     "details": "### Impact\n\nWhen provided with a URL containing many `@` characters in the authority component the authority regular expression exhibits catastrophic backtracking causing a denial of service if a URL were passed as a parameter or redirected to via an HTTP redirect.\n\n\n### Patches\n\nThe issue has been fixed in urllib3 v1.26.5.\n\n### References\n\n- [CVE-2021-33503](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-33503)\n- [JVNVU#92413403 (English)](https://jvn.jp/en/vu/JVNVU92413403/)\n- [JVNVU#92413403 (Japanese)](https://jvn.jp/vu/JVNVU92413403/)\n- [urllib3 v1.26.5](https://github.com/urllib3/urllib3/releases/tag/1.26.5)\n\n### For more information\nIf you have any questions or comments about this advisory:\n* Ask in our [community Discord](https://discord.gg/urllib3)\n* Email [sethmichaellarson@gmail.com](mailto:sethmichaellarson@gmail.com)",
+     "aliases": [
+      "CVE-2021-33503",
+      "PYSEC-2021-108"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-q2q7-5pp4-w6pg"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-33503"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/2d4a3fee6de2fa45eb82169361918f759269b4ec"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/5b047b645f5f93900d5e2fc31230848c25eb1f5f#diff-52026d639119bf1e0364836b4e8a18bd9ed3c95c6ba39b26534a5057a65e35bbR65"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-q2q7-5pp4-w6pg"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.25.4"
+          },
+          {
+           "fixed": "1.26.5"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.25.10",
+        "1.25.11",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.2",
+        "1.26.3",
+        "1.26.4"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-qccp-gfcp-xxvc",
+     "summary": "urllib3: Sensitive headers forwarded across origins in proxied low-level redirects",
+     "details": "### Impact\n\nWhen following cross-origin redirects for requests made using urllib3\u2019s high-level APIs, such as `urllib3.request()`, `PoolManager.request()`, and `ProxyManager.request()`, sensitive headers \u2014 `Authorization`, `Cookie`, and `Proxy-Authorization` (defined in `Retry.DEFAULT_REMOVE_HEADERS_ON_REDIRECT`) \u2014 are stripped by default, as expected.\n\nHowever, cross-origin redirects followed from the low-level API via `ProxyManager.connection_from_url().urlopen(..., assert_same_host=False)` still forward these sensitive headers.\n\n### Affected usage\n\nApplications and libraries using urllib3 versions earlier than 2.7.0 may be affected if they allow cross-origin redirects while making requests through `HTTPConnection.urlopen()` instances created via `ProxyManager.connection_from_url()`.\n\n### Remediation\n\nUpgrade to urllib3 version 2.7.0 or later, in which sensitive headers are stripped from redirects followed by `HTTPConnection`.\n\nIf upgrading is not immediately possible, avoid using this low-level redirect flow for cross-origin redirects. If appropriate for your use case, switch to `ProxyManager.request()`.",
+     "aliases": [
+      "CVE-2026-44431",
+      "PYSEC-2026-141"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-qccp-gfcp-xxvc"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-44431"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.23"
+          },
+          {
+           "fixed": "2.7.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.23",
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.10"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-v845-jxx5-vc9f",
+     "summary": "`Cookie` HTTP header isn't stripped on cross-origin redirects",
+     "details": "urllib3 doesn't treat the `Cookie` HTTP header special or provide any helpers for managing cookies over HTTP, that is the responsibility of the user. However, it is possible for a user to specify a `Cookie` header and unknowingly leak information via HTTP redirects to a different origin if that user doesn't disable redirects explicitly.\n\nUsers **must** handle redirects themselves instead of relying on urllib3's automatic redirects to achieve safe processing of the `Cookie` header, thus we decided to strip the header by default in order to further protect users who aren't using the correct approach.\n\n## Affected usages\n\nWe believe the number of usages affected by this advisory is low. It requires all of the following to be true to be exploited:\n\n* Using an affected version of urllib3 (patched in v1.26.17 and v2.0.6)\n* Using the `Cookie` header on requests, which is mostly typical for impersonating a browser.\n* Not disabling HTTP redirects\n* Either not using HTTPS or for the origin server to redirect to a malicious origin.\n\n## Remediation\n\n* Upgrading to at least urllib3 v1.26.17 or v2.0.6\n* Disabling HTTP redirects using `redirects=False` when sending requests.\n* Not using the `Cookie` header.",
+     "aliases": [
+      "CVE-2023-43804",
+      "PYSEC-2023-192"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:N"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:H/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-v845-jxx5-vc9f"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-43804"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/644124ecd0b6e417c527191f866daa05a5a2056d"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pypa/advisory-database/tree/main/vulns/urllib3/PYSEC-2023-192.yaml"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.0.6"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.0.0",
+        "2.0.1",
+        "2.0.2",
+        "2.0.3",
+        "2.0.4",
+        "2.0.5"
+       ]
+      },
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.17"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-vxq7-64xx-v4gw",
+     "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+     "details": "## Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.7.0/advanced-usage.html#streaming-and-i-o) is designed for efficiently handling large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once. When decoding a [chunked-transfer-encoded response](https://httpwg.org/specs/rfc9112.html#chunked.encoding), this API reads each chunk's size field by buffering until it sees `\\n` or EOF.\n\nA malicious HTTP server can return `Transfer-Encoding: chunked` and then send a very long run of bytes without any newline, causing the streaming client to buffer that entire run before urllib3 can reject the chunk size as invalid and allocate more memory than intended.\n\nTo fix the issue, we'll reject chunk-size fields larger than 65536 bytes, as already done in the non-streaming case, which is currently handled by the Python standard library. Note that this only applies to reading the chunk-size field, not the chunk data, which is already handled correctly. Thus, there shouldn't be any impact for non-malicious servers.\n\n## Affected usages\n\nApplications and libraries using urllib3 versions earlier than 2.8.0 may be affected when streaming a chunked response from untrusted sources. Specifically, this affects the [read_chunked()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.read_chunked) and [stream()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.stream) methods of the HTTPResponse object.\n\nThis also affects requests streaming API, which uses urllib3 under the hood.\n\n## Remediation\n\nUpgrade to urllib3 version 2.8.0 or later, where chunk-size fields larger than 65536 will be rejected. If upgrading is not immediately possible, consider reading the response at once using the [read()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.read) ",
+     "aliases": [
+      "CVE-2026-97689",
+      "PYSEC-2026-4177"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-vxq7-64xx-v4gw"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-97689"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/cd770b059b543be29298ea5c52afb0b1b090f5ed"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/releases/tag/2.8.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.10.3"
+          },
+          {
+           "fixed": "2.8.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15",
+        "1.15.1",
+        "1.16",
+        "1.17",
+        "1.18",
+        "1.18.1",
+        "1.19",
+        "1.19.1",
+        "1.20",
+        "1.21",
+        "1.21.1",
+        "1.22",
+        "1.23"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2021-108",
+     "summary": "",
+     "details": "An issue was discovered in urllib3 before 1.26.5. When provided with a URL containing many @ characters in the authority component, the authority regular expression exhibits catastrophic backtracking, causing a denial of service if a URL were passed as a parameter or redirected to via an HTTP redirect.",
+     "aliases": [
+      "CVE-2021-33503",
+      "GHSA-q2q7-5pp4-w6pg"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-q2q7-5pp4-w6pg"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/2d4a3fee6de2fa45eb82169361918f759269b4ec"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "GIT",
+         "events": [
+          {
+           "introduced": "5b047b645f5f93900d5e2fc31230848c25eb1f5f"
+          },
+          {
+           "fixed": "2d4a3fee6de2fa45eb82169361918f759269b4ec"
+          }
+         ]
+        },
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.25.4"
+          },
+          {
+           "fixed": "1.26.5"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.25.10",
+        "1.25.11",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.2",
+        "1.26.3",
+        "1.26.4"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2023-192",
+     "summary": "",
+     "details": "urllib3 is a user-friendly HTTP client library for Python. urllib3 doesn't treat the `Cookie` HTTP header special or provide any helpers for managing cookies over HTTP, that is the responsibility of the user. However, it is possible for a user to specify a `Cookie` header and unknowingly leak information via HTTP redirects to a different origin if that user doesn't disable redirects explicitly. This issue has been patched in urllib3 version 1.26.17 or 2.0.5.",
+     "aliases": [
+      "CVE-2023-43804",
+      "GHSA-v845-jxx5-vc9f"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/644124ecd0b6e417c527191f866daa05a5a2056d"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-v845-jxx5-vc9f"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2023/10/msg00012.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "GIT",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "644124ecd0b6e417c527191f866daa05a5a2056d"
+          },
+          {
+           "fixed": "01220354d389cd05474713f8c982d05c9b17aafb"
+          }
+         ]
+        },
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.0.6"
+          },
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.17"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2023-212",
+     "summary": "",
+     "details": "urllib3 is a user-friendly HTTP client library for Python. urllib3 previously wouldn't remove the HTTP request body when an HTTP redirect response using status 301, 302, or 303 after the request had its method changed from one that could accept a request body (like `POST`) to `GET` as is required by HTTP RFCs. Although this behavior is not specified in the section for redirects, it can be inferred by piecing together information from different sections and we have observed the behavior in other major HTTP client implementations like curl and web browsers. Because the vulnerability requires a previously trusted service to become compromised in order to have an impact on confidentiality we believe the exploitability of this vulnerability is low. Additionally, many users aren't putting sensitive data in HTTP request bodies, if this is the case then this vulnerability isn't exploitable. Both of the following conditions must be true to be affected by this vulnerability: 1. Using urllib3 and submitting sensitive information in the HTTP request body (such as form data or JSON) and 2. The origin service is compromised and starts redirecting using 301, 302, or 303 to a malicious peer or the redirected-to service becomes compromised. This issue has been addressed in versions 1.26.18 and 2.0.7 and users are advised to update to resolve this issue. Users unable to update should disable redirects for services that aren't expecting to respond with redirects with `redirects=False` and disable automatic redirects with `redirects=False` and handle 301, 302, and 303 redirects manually by stripping the HTTP request body.\n",
+     "aliases": [
+      "CVE-2023-45803",
+      "GHSA-g4mx-q9vg-27p4"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:A/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-g4mx-q9vg-27p4"
+      },
+      {
+       "type": "WEB",
+       "url": "https://www.rfc-editor.org/rfc/rfc9110.html#name-get"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/4e98d57809dacab1cbe625fddeec1a290c478ea9"
+      },
+      {
+       "type": "ARTICLE",
+       "url": "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/PPDPLM6UUMN55ESPQWJFLLIZY4ZKCNRX/"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "GIT",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "4e98d57809dacab1cbe625fddeec1a290c478ea9"
+          }
+         ]
+        },
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.0.7"
+          },
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.18"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-141",
+     "summary": "",
+     "details": "urllib3 is an HTTP client library for Python. From 1.23 to before 2.7.0, cross-origin redirects followed from the low-level API via ProxyManager.connection_from_url().urlopen(..., assert_same_host=False) still forward these sensitive headers. This vulnerability is fixed in 2.7.0.",
+     "aliases": [
+      "CVE-2026-44431",
+      "GHSA-qccp-gfcp-xxvc"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-qccp-gfcp-xxvc"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.23"
+          },
+          {
+           "fixed": "2.7.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.23",
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.10"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1994",
+     "summary": "urllib3 streaming API improperly handles highly compressed data",
+     "details": "### Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.5.0/advanced-usage.html#streaming-and-i-o) is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once.\n\nWhen streaming a compressed response, urllib3 can perform decoding or decompression based on the HTTP `Content-Encoding` header (e.g., `gzip`, `deflate`, `br`, or `zstd`). The library must read compressed data from the network and decompress it until the requested chunk size is met. Any resulting decompressed data that exceeds the requested amount is held in an internal buffer for the next read operation.\n\nThe decompression logic could cause urllib3 to fully decode a small amount of highly compressed data in a single operation. This can result in excessive resource consumption (high CPU usage and massive memory allocation for the decompressed data; CWE-409) on the client side, even if the application only requested a small chunk of data.\n\n\n### Affected usages\n\nApplications and libraries using urllib3 version 2.5.0 and earlier to stream large compressed responses or content from untrusted sources.\n\n`stream()`, `read(amt=256)`, `read1(amt=256)`, `read_chunked(amt=256)`, `readinto(b)` are examples of `urllib3.HTTPResponse` method calls using the affected logic unless decoding is disabled explicitly.\n\n\n### Remediation\n\nUpgrade to at least urllib3 v2.6.0 in which the library avoids decompressing data that exceeds the requested amount.\n\nIf your environment contains a package facilitating the Brotli encoding, upgrade to at least Brotli 1.2.0 or brotlicffi 1.2.0.0 too. These versions are enforced by the `urllib3[brotli]` extra in the patched versions of urllib3.\n\n\n### Credits\n\nThe issue was reported by @Cycloctane.\nSupplemental information was provided by @stamparm during a security audit performed by [7ASecurity](https://7asecurity.com/) and facilitated by [OSTIF](https://ostif.org/).",
+     "aliases": [
+      "CVE-2025-66471",
+      "GHSA-2xpw-w6gg-jr37"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-2xpw-w6gg-jr37"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-66471"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/c19571de34c47de3a766541b041637ba5f716ed7"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://pypi.org/project/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.0"
+          },
+          {
+           "fixed": "2.6.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15",
+        "1.15.1",
+        "1.16",
+        "1.17",
+        "1.18",
+        "1.18.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1995",
+     "summary": "urllib3's Proxy-Authorization request header isn't stripped during cross-origin redirects",
+     "details": "When using urllib3's proxy support with `ProxyManager`, the `Proxy-Authorization` header is only sent to the configured proxy, as expected.\n\nHowever, when sending HTTP requests *without* using urllib3's proxy support, it's possible to accidentally configure the `Proxy-Authorization` header even though it won't have any effect as the request is not using a forwarding proxy or a tunneling proxy. In those cases, urllib3 doesn't treat the `Proxy-Authorization` HTTP header as one carrying authentication material and thus doesn't strip the header on cross-origin redirects.\n\nBecause this is a highly unlikely scenario, we believe the severity of this vulnerability is low for almost all users. Out of an abundance of caution urllib3 will automatically strip the `Proxy-Authorization` header during cross-origin redirects to avoid the small chance that users are doing this on accident.\n\nUsers should use urllib3's proxy support or disable automatic redirects to achieve safe processing of the `Proxy-Authorization` header, but we still decided to strip the header by default in order to further protect users who aren't using the correct approach.\n\n## Affected usages\n\nWe believe the number of usages affected by this advisory is low. It requires all of the following to be true to be exploited:\n\n* Setting the `Proxy-Authorization` header without using urllib3's built-in proxy support.\n* Not disabling HTTP redirects.\n* Either not using an HTTPS origin server or for the proxy or target origin to redirect to a malicious origin.\n\n## Remediation\n\n* Using the `Proxy-Authorization` header with urllib3's `ProxyManager`.\n* Disabling HTTP redirects using `redirects=False` when sending requests.\n* Not using the `Proxy-Authorization` header.",
+     "aliases": [
+      "CVE-2024-37891",
+      "GHSA-34jh-p97f-mpxf"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-34jh-p97f-mpxf"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-37891"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/40b6d1605814dd1db0a46e202d6e56f2e4c9a468"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/accff72ecc2f6cf5a76d9570198a93ac7c90270e"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "1.26.19"
+          },
+          {
+           "introduced": "2.0.0"
+          },
+          {
+           "fixed": "2.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1996",
+     "summary": "Decompression-bomb safeguards bypassed when following HTTP redirects (streaming API)",
+     "details": "### Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.6.2/advanced-usage.html#streaming-and-i-o) is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once.\n\nurllib3 can perform decoding or decompression based on the HTTP `Content-Encoding` header (e.g., `gzip`, `deflate`, `br`, or `zstd`). When using the streaming API, the library decompresses only the necessary bytes, enabling partial content consumption.\n\nHowever, for HTTP redirect responses, the library would read the entire response body to drain the connection and decompress the content unnecessarily. This decompression occurred even before any read methods were called, and configured read limits did not restrict the amount of decompressed data. As a result, there was no safeguard against decompression bombs. A malicious server could exploit this to trigger excessive resource consumption on the client (high CPU usage and large memory allocations for decompressed data; CWE-409).\n\n### Affected usages\n\nApplications and libraries using urllib3 version 2.6.2 and earlier to stream content from untrusted sources by setting `preload_content=False` when they do not disable redirects.\n\n\n### Remediation\n\nUpgrade to at least urllib3 v2.6.3 in which the library does not decode content of redirect responses when `preload_content=False`.\n\nIf upgrading is not immediately possible, disable [redirects](https://urllib3.readthedocs.io/en/2.6.2/user-guide.html#retrying-requests) by setting `redirect=False` for requests to untrusted source.",
+     "aliases": [
+      "CVE-2026-21441",
+      "GHSA-38jv-5279-wg99"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-38jv-5279-wg99"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-21441"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/8864ac407bba8607950025e0979c4c69bc7abc7b"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.debian.org/debian-lts-announce/2026/01/msg00017.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.22"
+          },
+          {
+           "fixed": "2.6.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.22",
+        "1.23",
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1998",
+     "summary": "urllib3 allows an unbounded number of links in the decompression chain",
+     "details": "## Impact\n\nurllib3 supports chained HTTP encoding algorithms for response content according to RFC 9110 (e.g., `Content-Encoding: gzip, zstd`).\n\nHowever, the number of links in the decompression chain was unbounded allowing a malicious server to insert a virtually unlimited number of compression steps leading to high CPU usage and massive memory allocation for the decompressed data.\n\n\n## Affected usages\n\nApplications and libraries using urllib3 version 2.5.0 and earlier for HTTP requests to untrusted sources unless they disable content decoding explicitly.\n\n\n## Remediation\n\nUpgrade to at least urllib3 v2.6.0 in which the library limits the number of links to 5.\n\nIf upgrading is not immediately possible, use [`preload_content=False`](https://urllib3.readthedocs.io/en/2.5.0/advanced-usage.html#streaming-and-i-o) and ensure that `resp.headers[\"content-encoding\"]` contains a safe number of encodings before reading the response content.",
+     "aliases": [
+      "CVE-2025-66418",
+      "GHSA-gm62-xv2j-4w53"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-gm62-xv2j-4w53"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-66418"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/24d7b67eac89f94e11003424bcf0d8f7b72222a8"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://pypi.org/project/urllib3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.24"
+          },
+          {
+           "fixed": "2.6.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.24",
+        "1.24.1",
+        "1.24.2",
+        "1.24.3",
+        "1.25",
+        "1.25.1",
+        "1.25.10",
+        "1.25.11",
+        "1.25.2",
+        "1.25.3",
+        "1.25.4",
+        "1.25.5",
+        "1.25.6",
+        "1.25.7",
+        "1.25.8",
+        "1.25.9",
+        "1.26.0",
+        "1.26.1",
+        "1.26.10",
+        "1.26.11"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-1999",
+     "summary": "urllib3 redirects are not disabled when retries are disabled on PoolManager instantiation",
+     "details": "urllib3 handles redirects and retries using the same mechanism, which is controlled by the `Retry` object. The most common way to disable redirects is at the request level, as follows:\n\n```python\nresp = urllib3.request(\"GET\", \"https://httpbin.org/redirect/1\", redirect=False)\nprint(resp.status)\n# 302\n```\n\nHowever, it is also possible to disable redirects, for all requests, by instantiating a `PoolManager` and specifying `retries` in a way that disable redirects:\n\n```python\nimport urllib3\n\nhttp = urllib3.PoolManager(retries=0)  # should raise MaxRetryError on redirect\nhttp = urllib3.PoolManager(retries=urllib3.Retry(redirect=0))  # equivalent to the above\nhttp = urllib3.PoolManager(retries=False)  # should return the first response\n\nresp = http.request(\"GET\", \"https://httpbin.org/redirect/1\")\n```\n\nHowever, the `retries` parameter is currently ignored, which means all the above examples don't disable redirects.\n\n## Affected usages\n\nPassing `retries` on `PoolManager` instantiation to disable redirects or restrict their number.\n\nBy default, requests and botocore users are not affected.\n\n## Impact\n\nRedirects are often used to exploit SSRF vulnerabilities. An application attempting to mitigate SSRF or open redirect vulnerabilities by disabling redirects at the PoolManager level will remain vulnerable.\n\n## Remediation\n\nYou can remediate this vulnerability with the following steps:\n\n * Upgrade to a patched version of urllib3. If your organization would benefit from the continued support of urllib3 1.x, please contact [sethmichaellarson@gmail.com](mailto:sethmichaellarson@gmail.com) to discuss sponsorship or contribution opportunities.\n * Disable redirects at the `request()` level instead of the `PoolManager()` level.",
+     "aliases": [
+      "CVE-2025-50181",
+      "GHSA-pq67-6m6q-mj2v"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-pq67-6m6q-mj2v"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-50181"
+      },
+      {
+       "type": "FIX",
+       "url": "https://github.com/urllib3/urllib3/commit/f05b1329126d5be6de501f9d1e3e36738bc08857"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/releases/tag/2.5.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.5.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "0.2",
+        "0.3",
+        "0.3.1",
+        "0.4.0",
+        "0.4.1",
+        "1.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1",
+        "1.10",
+        "1.10.1",
+        "1.10.2",
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-4175",
+     "summary": "urllib3: HTTPS proxy TLS configuration may be ignored or overridden",
+     "details": "## Impact\n\nurllib3 supports configuring TLS independently for an HTTPS proxy and the target server.\n\n`proxy_ssl_context`, `proxy_assert_hostname`, and `proxy_assert_fingerprint` configure the TLS connection to the proxy. `ssl_context` and the other target-specific TLS parameters configure the connection to the target server.\n\nIn urllib3 versions 1.26.0 through 2.7.0, these configurations were not consistently separated. Depending on the proxy mode, urllib3 could:\n\n1. Ignore `proxy_ssl_context` and use the target server's SSL context for the TLS connection to an HTTPS forwarding proxy.\n2. Override the HTTPS proxy's certificate-verification policy with the target server's certificate-verification policy.\n3. Apply target-specific SNI, hostname assertions, certificate fingerprint assertions, or TLS client credentials to the TLS connection to an HTTPS forwarding proxy.\n\nIn particular, configuring `cert_reqs=\"CERT_NONE\"` for a target server could overwrite the `verify_mode` of the SSL context configured for the HTTPS proxy. This modification occurred in place and persisted on the context object, potentially disabling proxy certificate verification for later connections that reused the same context.\n\nAn attacker able to intercept the connection to an HTTPS proxy may be able to impersonate the proxy when the effective proxy TLS configuration disables certificate verification or otherwise accepts the attacker's certificate. This may occur, for example, when the target server's trust or identity policy is incorrectly applied to the proxy connection.\n\nWhen HTTPS forwarding is enabled, an impersonated proxy can observe or modify forwarded requests and responses, potentially exposing credentials, authentication tokens, request bodies, response data, and other sensitive information.\n\nA TLS client certificate intended for the target server may also be presented to the proxy or to an attacker impersonating it. This can disclose the client's identity and provide proof of possession ",
+     "aliases": [
+      "CVE-2026-97687",
+      "GHSA-8988-9cw3-xx77"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-8988-9cw3-xx77"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-97687"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/pull/5093"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/07408cec79d1856d81bb42c74a904a24fdb9e465"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/b6447295fff7b38fdffc67e0df9712d60cef3cc3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.26.0"
+          },
+          {
+           "fixed": "2.8.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.26.0",
+        "1.26.1",
+        "1.26.10",
+        "1.26.11",
+        "1.26.12",
+        "1.26.13",
+        "1.26.14",
+        "1.26.15",
+        "1.26.16",
+        "1.26.17",
+        "1.26.18",
+        "1.26.19",
+        "1.26.2",
+        "1.26.20",
+        "1.26.3",
+        "1.26.4",
+        "1.26.5",
+        "1.26.6",
+        "1.26.7",
+        "1.26.8"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2026-4177",
+     "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+     "details": "## Impact\n\nurllib3's [streaming API](https://urllib3.readthedocs.io/en/2.7.0/advanced-usage.html#streaming-and-i-o) is designed for efficiently handling large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once. When decoding a [chunked-transfer-encoded response](https://httpwg.org/specs/rfc9112.html#chunked.encoding), this API reads each chunk's size field by buffering until it sees `\\n` or EOF.\n\nA malicious HTTP server can return `Transfer-Encoding: chunked` and then send a very long run of bytes without any newline, causing the streaming client to buffer that entire run before urllib3 can reject the chunk size as invalid and allocate more memory than intended.\n\nTo fix the issue, we'll reject chunk-size fields larger than 65536 bytes, as already done in the non-streaming case, which is currently handled by the Python standard library. Note that this only applies to reading the chunk-size field, not the chunk data, which is already handled correctly. Thus, there shouldn't be any impact for non-malicious servers.\n\n## Affected usages\n\nApplications and libraries using urllib3 versions earlier than 2.8.0 may be affected when streaming a chunked response from untrusted sources. Specifically, this affects the [read_chunked()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.read_chunked) and [stream()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.stream) methods of the HTTPResponse object.\n\nThis also affects requests streaming API, which uses urllib3 under the hood.\n\n## Remediation\n\nUpgrade to urllib3 version 2.8.0 or later, where chunk-size fields larger than 65536 will be rejected. If upgrading is not immediately possible, consider reading the response at once using the [read()](https://urllib3.readthedocs.io/en/stable/reference/urllib3.response.html#urllib3.response.BaseHTTPResponse.read) ",
+     "aliases": [
+      "CVE-2026-97689",
+      "GHSA-vxq7-64xx-v4gw"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/security/advisories/GHSA-vxq7-64xx-v4gw"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-97689"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/commit/cd770b059b543be29298ea5c52afb0b1b090f5ed"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/urllib3/urllib3"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/urllib3/urllib3/releases/tag/2.8.0"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "urllib3",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "1.10.3"
+          },
+          {
+           "fixed": "2.8.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "1.10.3",
+        "1.10.4",
+        "1.11",
+        "1.12",
+        "1.13",
+        "1.13.1",
+        "1.14",
+        "1.15",
+        "1.15.1",
+        "1.16",
+        "1.17",
+        "1.18",
+        "1.18.1",
+        "1.19",
+        "1.19.1",
+        "1.20",
+        "1.21",
+        "1.21.1",
+        "1.22",
+        "1.23"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "vulns": [
+    {
+     "id": "GHSA-329j-jfvr-rhr6",
+     "summary": "Apache Spark vulnerable to Improper Privilege Management",
+     "details": "In Apache Spark versions prior to versions 3.4.0 and 3.3.3, applications using spark-submit can specify a `proxy-user` to run as, limiting privileges. The application can execute code with the privileges of the submitting user, however, by providing malicious configuration-related classes on the classpath. This affects architectures relying on proxy-user, for example those using Apache Livy to manage submitted applications.\n\nUpdate to Apache Spark 3.4.0, 3.3.3, or later, and ensure that spark.submit.proxyUser.allowCustomClasspathInClusterMode is set to its default of \"false\", and is not overridden by submitted applications.",
+     "aliases": [
+      "BIT-spark-2023-22946",
+      "CVE-2023-22946",
+      "PYSEC-2023-44"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "CRITICAL"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-22946"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/pull/39474"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/pull/41428"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/commit/909da96e1471886a01a9e1def93630c4fd40e74a"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/degant/spark/commit/bfba57724d2520e0fcaa7990f7257c21d11cd75a"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.3.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-43xg-8wmj-cw8h",
+     "summary": "Apache Spark vulnerable to Log Injection",
+     "details": "A stored cross-site scripting (XSS) vulnerability in Apache Spark 3.2.1 and earlier, and 3.3.0, allows remote attackers to execute arbitrary JavaScript in the web browser of a user, by including a malicious payload into the logs which would be returned in logs rendered in the UI.",
+     "aliases": [
+      "BIT-spark-2022-31777",
+      "CVE-2022-31777",
+      "PYSEC-2022-42976"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-31777"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/commit/ad90195de56688ce0898691eb9d04297ab0871ad"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/apache/spark"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pypa/advisory-database/tree/main/vulns/pyspark/PYSEC-2022-42976.yaml"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/60mgbswq2lsmrxykfxpqq13ztkm2ht6q"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      },
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "3.3.0"
+          },
+          {
+           "fixed": "3.3.1"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "3.3.0"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-4x9r-j582-cgr8",
+     "summary": "Apache Spark UI can allow impersonation if ACLs enabled",
+     "details": "The Apache Spark UI offers the possibility to enable ACLs via the configuration option `spark.acls.enable`. With an authentication filter, this checks whether a user has access permissions to view or modify the application. If ACLs are enabled, a code path in HttpSecurityFilter can allow someone to perform impersonation by providing an arbitrary user name. A malicious user might then be able to reach a permission check function that will ultimately build a Unix shell command based on their input, and execute it. This will result in arbitrary shell command execution as the user Spark is currently running as. This affects Apache Spark versions 3.0.3 and earlier, versions 3.1.1 to 3.1.2, and versions 3.2.0 to 3.2.1.\n\nA previous version of this advisory incorrectly stated that version 3.1.3 was not vulnerable. Per [GHSA-59hw-j9g6-mfg3](https://github.com/advisories/GHSA-59hw-j9g6-mfg3), version 3.1.3 is vulnerable and vulnerable version ranges in this advisory have been changed to reflect the correct information.",
+     "aliases": [
+      "BIT-spark-2022-33891",
+      "CVE-2022-33891",
+      "PYSEC-2022-236"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H/E:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:L/SI:L/SA:N/E:A"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-33891"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/apache/spark"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pypa/advisory-database/tree/main/vulns/pyspark/PYSEC-2022-236.yaml"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/p847l3kopoo5bjtmxrcwk21xp6tjxqlc"
+      },
+      {
+       "type": "WEB",
+       "url": "https://packetstormsecurity.com/files/168309/Apache-Spark-Unauthenticated-Command-Injection.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      },
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "3.2.0"
+          },
+          {
+           "fixed": "3.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "3.2.0",
+        "3.2.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-6p6v-m64v-jx8q",
+     "summary": "Apache Spark has Inadequate Encryption Strength",
+     "details": "This issue affects Apache Spark versions before  3.4.4,\u00a03.5.2 and 4.0.0.\n\nApache Spark versions before 4.0.0, 3.5.2 and 3.4.4 use an insecure default network encryption cipher for RPC communication between nodes.\n\nWhen spark.network.crypto.enabled is set to true (it is set to false by default), but spark.network.crypto.cipher is not explicitly configured, Spark defaults to AES in CTR mode (AES/CTR/NoPadding), which provides encryption without authentication.\n\nThis vulnerability allows a man-in-the-middle attacker to modify encrypted RPC traffic undetected by flipping bits in ciphertext, potentially compromising heartbeat messages or application data and affecting the integrity of Spark workflows.\n\nTo mitigate this issue, users should either configure spark.network.crypto.cipher to AES/GCM/NoPadding to enable authenticated encryption or enable SSL encryption by setting spark.ssl.enabled to true, which provides stronger transport security.",
+     "aliases": [
+      "CVE-2025-55039",
+      "PYSEC-2025-184"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N/E:P"
+      }
+     ],
+     "database_specific": {
+      "severity": "LOW"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-55039"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/commit/05ba74e5f8043601b7af530429ceaf828d7bb329"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/commit/405b23b1aef889fad03bf4e3ced6d427dc9a43f4"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/apache/spark/commit/f0563ef64c7f42df21b16ccaeb4cf1324ea720f9"
+      },
+      {
+       "type": "PACKAGE",
+       "url": "https://github.com/apache/spark"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.4.4"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      },
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "3.5.0"
+          },
+          {
+           "fixed": "3.5.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "3.5.0",
+        "3.5.1"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-9rr6-jpg7-9jg6",
+     "summary": "Authentication Bypass by Capture-replay in Apache Spark",
+     "details": "Apache Spark supports end-to-end encryption of RPC connections via \"spark.authenticate\" and \"spark.network.crypto.enabled\". In versions 3.1.2 and earlier, it uses a bespoke mutual authentication protocol that allows for full encryption key recovery. After an initial interactive attack, this would allow someone to decrypt plaintext traffic offline. Note that this does not affect security mechanisms controlled by \"spark.authenticate.enableSaslEncryption\", \"spark.io.encryption.enabled\", \"spark.ssl\", \"spark.ui.strictTransportSecurity\". Update to Apache Spark 3.1.3 or later",
+     "aliases": [
+      "BIT-spark-2021-38296",
+      "CVE-2021-38296",
+      "PYSEC-2022-186"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-38296"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-9rr6-jpg7-9jg6"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pypa/advisory-database/tree/main/vulns/pyspark/PYSEC-2022-186.yaml"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/70x8fw2gx3g9ty7yk0f2f1dlpqml2smd"
+      },
+      {
+       "type": "WEB",
+       "url": "https://www.oracle.com/security-alerts/cpujul2022.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-wgx7-jwwm-cgjv",
+     "summary": "Improper Authentication in Apache Spark",
+     "details": "In Apache Spark 2.4.5 and earlier, a standalone resource manager's master may be configured to require authentication (spark.authenticate) via a shared secret. When enabled, however, a specially-crafted RPC to the master can succeed in starting an application's resources on the Spark cluster, even without the shared key. This can be leveraged to execute shell commands on the host machine. This does not affect Spark clusters using other resource managers (YARN, Mesos, etc).",
+     "aliases": [
+      "BIT-spark-2020-9480",
+      "CVE-2020-9480",
+      "PYSEC-2020-95"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+      }
+     ],
+     "database_specific": {
+      "severity": "CRITICAL"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-9480"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/pypa/advisory-database/tree/main/vulns/pyspark/PYSEC-2020-95.yaml"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/r03ad9fe7c07d6039fba9f2152d345274473cb0af3d8a4794a6645f4b@%3Cuser.spark.apache.org%3E"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/ra0e62a18ad080c4ce6df5e0202a27eaada75222761efc3f7238b5a3b@%3Ccommits.doris.apache.org%3E"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/rb3956440747e41940d552d377d50b144b60085e7ff727adb0e575d8d@%3Ccommits.submarine.apache.org%3E"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.4.6"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2020-95",
+     "summary": "",
+     "details": "In Apache Spark 2.4.5 and earlier, a standalone resource manager's master may be configured to require authentication (spark.authenticate) via a shared secret. When enabled, however, a specially-crafted RPC to the master can succeed in starting an application's resources on the Spark cluster, even without the shared key. This can be leveraged to execute shell commands on the host machine. This does not affect Spark clusters using other resource managers (YARN, Mesos, etc).",
+     "aliases": [
+      "BIT-spark-2020-9480",
+      "CVE-2020-9480",
+      "GHSA-wgx7-jwwm-cgjv"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://spark.apache.org/security.html#CVE-2020-9480"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/ree9e87aae81852330290a478692e36ea6db47a52a694545c7d66e3e2@%3Cdev.spark.apache.org%3E"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/r03ad9fe7c07d6039fba9f2152d345274473cb0af3d8a4794a6645f4b@%3Cuser.spark.apache.org%3E"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/rb3956440747e41940d552d377d50b144b60085e7ff727adb0e575d8d@%3Ccommits.submarine.apache.org%3E"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread.html/ra0e62a18ad080c4ce6df5e0202a27eaada75222761efc3f7238b5a3b@%3Ccommits.doris.apache.org%3E"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "2.4.6"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2022-186",
+     "summary": "",
+     "details": "Apache Spark supports end-to-end encryption of RPC connections via \"spark.authenticate\" and \"spark.network.crypto.enabled\". In versions 3.1.2 and earlier, it uses a bespoke mutual authentication protocol that allows for full encryption key recovery. After an initial interactive attack, this would allow someone to decrypt plaintext traffic offline. Note that this does not affect security mechanisms controlled by \"spark.authenticate.enableSaslEncryption\", \"spark.io.encryption.enabled\", \"spark.ssl\", \"spark.ui.strictTransportSecurity\". Update to Apache Spark 3.1.3 or later",
+     "aliases": [
+      "BIT-spark-2021-38296",
+      "CVE-2021-38296",
+      "GHSA-9rr6-jpg7-9jg6"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/70x8fw2gx3g9ty7yk0f2f1dlpqml2smd"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-9rr6-jpg7-9jg6"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2022-236",
+     "summary": "",
+     "details": "The Apache Spark UI offers the possibility to enable ACLs via the configuration option spark.acls.enable. With an authentication filter, this checks whether a user has access permissions to view or modify the application. If ACLs are enabled, a code path in HttpSecurityFilter can allow someone to perform impersonation by providing an arbitrary user name. A malicious user might then be able to reach a permission check function that will ultimately build a Unix shell command based on their input, and execute it. This will result in arbitrary shell command execution as the user Spark is currently running as. This affects Apache Spark versions 3.0.3 and earlier, versions 3.1.1 to 3.1.2, and versions 3.2.0 to 3.2.1.",
+     "aliases": [
+      "BIT-spark-2022-33891",
+      "CVE-2022-33891",
+      "GHSA-4x9r-j582-cgr8"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/p847l3kopoo5bjtmxrcwk21xp6tjxqlc"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-4x9r-j582-cgr8"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.1.3"
+          },
+          {
+           "introduced": "3.2.0"
+          },
+          {
+           "fixed": "3.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2022-42976",
+     "summary": "",
+     "details": "A stored cross-site scripting (XSS) vulnerability in Apache Spark 3.2.1 and earlier, and 3.3.0, allows remote attackers to execute arbitrary JavaScript in the web browser of a user, by including a malicious payload into the logs which would be returned in logs rendered in the UI.",
+     "aliases": [
+      "BIT-spark-2022-31777",
+      "CVE-2022-31777",
+      "GHSA-43xg-8wmj-cw8h"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ARTICLE",
+       "url": "https://lists.apache.org/thread/60mgbswq2lsmrxykfxpqq13ztkm2ht6q"
+      },
+      {
+       "type": "WEB",
+       "url": "https://lists.apache.org/thread/60mgbswq2lsmrxykfxpqq13ztkm2ht6q"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-43xg-8wmj-cw8h"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2023-44",
+     "summary": "",
+     "details": "In Apache Spark versions prior to 3.4.0, applications using spark-submit can specify a 'proxy-user' to run as, limiting privileges. The application can execute code with the privileges of the submitting user, however, by providing malicious configuration-related classes on the classpath. This affects architectures relying on proxy-user, for example those using Apache Livy to manage submitted applications.\n \nUpdate to Apache Spark 3.4.0 or later, and ensure that \nspark.submit.proxyUser.allowCustomClasspathInClusterMode is set to its \ndefault of \"false\", and is not overridden by submitted applications.\n\n\n",
+     "aliases": [
+      "BIT-spark-2023-22946",
+      "CVE-2023-22946",
+      "GHSA-329j-jfvr-rhr6"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ARTICLE",
+       "url": "https://lists.apache.org/thread/yllfl25xh5tbotjmg93zrq4bzwhqc0gv"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://lists.apache.org/thread/yllfl25xh5tbotjmg93zrq4bzwhqc0gv"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-329j-jfvr-rhr6"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.4.0"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2023-72",
+     "summary": "",
+     "details": "** UNSUPPORTED WHEN ASSIGNED ** The Apache Spark UI offers the possibility to enable ACLs via the configuration option spark.acls.enable. With an authentication filter, this checks whether a user has access permissions to view or modify the application. If ACLs are enabled, a code path in HttpSecurityFilter can allow someone to perform impersonation by providing an arbitrary user name. A malicious user might then be able to reach a permission check function that will ultimately build a Unix shell command based on their input, and execute it. This will result in arbitrary shell command execution as the user Spark is currently running as. This issue was disclosed earlier as CVE-2022-33891, but incorrectly claimed version 3.1.3 (which has since gone EOL) would not be affected.\n\nNOTE: This vulnerability only affects products that are no longer supported by the maintainer.\n\nUsers are recommended to upgrade to a supported version of Apache Spark, such as version 3.4.0.\n\n\n",
+     "aliases": [
+      "BIT-spark-2023-32007",
+      "CVE-2023-32007",
+      "GHSA-59hw-j9g6-mfg3"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://spark.apache.org/security.html"
+      },
+      {
+       "type": "ARTICLE",
+       "url": "https://lists.apache.org/thread/poxgnxhhnzz735kr1wos366l5vdbb0nv"
+      },
+      {
+       "type": "WEB",
+       "url": "https://www.cve.org/CVERecord?id=CVE-2022-33891"
+      },
+      {
+       "type": "ARTICLE",
+       "url": "http://www.openwall.com/lists/oss-security/2023/05/02/1"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-59hw-j9g6-mfg3"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.2.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "PYSEC-2025-184",
+     "summary": "",
+     "details": "This issue affects Apache Spark versions before  3.4.4,\u00a03.5.2 and 4.0.0.\n \n\n\nApache Spark versions before 4.0.0, 3.5.2 and 3.4.4 use an insecure default network encryption cipher for RPC communication between nodes.\n\nWhen spark.network.crypto.enabled is set to true (it is set to false by default), but spark.network.crypto.cipher is not explicitly configured, Spark defaults to AES in CTR mode (AES/CTR/NoPadding), which provides encryption without authentication.\n\nThis vulnerability allows a man-in-the-middle attacker to modify encrypted RPC traffic undetected by flipping bits in ciphertext, potentially compromising heartbeat messages or application data and affecting the integrity of Spark workflows.\n\n\nTo mitigate this issue, users should either configure spark.network.crypto.cipher to AES/GCM/NoPadding to enable authenticated encryption or\n\nenable SSL encryption by setting spark.ssl.enabled to true, which provides stronger transport security.",
+     "aliases": [
+      "CVE-2025-55039",
+      "GHSA-6p6v-m64v-jx8q"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N"
+      }
+     ],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "http://www.openwall.com/lists/oss-security/2025/10/14/11"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://lists.apache.org/thread/zrgyy9l85nm2c7vk36vr7bkyorg3w4qq"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://github.com/advisories/GHSA-6p6v-m64v-jx8q"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "pyspark",
+        "ecosystem": "PyPI"
+       },
+       "ranges": [
+        {
+         "type": "ECOSYSTEM",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "3.4.4"
+          },
+          {
+           "introduced": "3.5.0"
+          },
+          {
+           "fixed": "3.5.2"
+          }
+         ]
+        }
+       ],
+       "versions": [
+        "2.1.1",
+        "2.1.2",
+        "2.1.3",
+        "2.2.0",
+        "2.2.1",
+        "2.2.2",
+        "2.2.3",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4",
+        "2.4.5",
+        "2.4.6",
+        "2.4.7"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,126 @@
+# VulnScout
+
+A security assistant that turns a Python vulnerability scan into a clear action list.
+Scanners such as `pip-audit` say "30 known vulnerabilities"; VulnScout says which ones
+matter, why, and what to do first, with a source next to every claim.
+
+## What it does
+
+- Reads a `requirements.txt` and parses pinned dependencies (v1 covers Python packages only).
+- Matches each version against a local copy of the OSV vulnerability database in SQLite.
+  Plain code does this comparison; no model is involved.
+- Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
+  fixed version is published.
+- Explains each finding in plain language and names the fixed version, using only the
+  matched advisories. Every claim must cite an advisory ID from that set.
+- Answers follow-up questions such as "which of these affect file uploads?" from the
+  same matched set.
+- Reports its own accuracy, speed, cost and prompt-injection resistance.
+
+## Pipeline
+
+1. Read: parse the dependency list.
+2. Match: compare versions against the local OSV database. No AI.
+3. Rank: severity plus CISA KEV exploitation status.
+4. Explain: an LLM writes the explanation from the matched advisories only.
+5. Report: an action list with sources.
+
+## Model modes
+
+| | Local (default) | Online (opt-in) |
+|---|---|---|
+| Model | small open model through Ollama | DeepSeek API |
+| Internet | not needed | required |
+| Cost | free | paid per question |
+| Data leaving the machine | none | your question and the matched advisories |
+
+Matching and ranking stay on your machine in both modes, so your full dependency list is
+never sent. Online mode is off until you turn it on, and the notice names DeepSeek as the
+provider that receives the text. Both modes speak an OpenAI-compatible interface, so
+switching is configuration.
+
+## Quick start
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env            # add DEEPSEEK_API_KEY only for online mode
+ollama pull qwen2.5:1.5b-instruct
+
+vulnscout sync -r examples/requirements.vulnerable.txt --kev
+vulnscout scan -r examples/requirements.vulnerable.txt
+vulnscout serve                 # dashboard at http://127.0.0.1:8000
+```
+
+Local explanations need Ollama running. Without it, the scan still matches and ranks, and
+each explanation is replaced by a deterministic fallback that says the model was
+unreachable. `--no-llm` skips explanation calls entirely.
+
+## CLI
+
+```bash
+vulnscout sync -r requirements.txt --kev      # refresh OSV advisories and the KEV list
+vulnscout scan -r requirements.txt            # ranked action list with sources
+vulnscout scan -r requirements.txt --json     # machine-readable output
+vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
+vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
+vulnscout bench                               # accuracy, speed, cost, injection report
+vulnscout mode                                # show the current mode
+vulnscout mode online --opt-in-deepseek       # enable online mode, with the notice
+vulnscout mode local                          # back to offline
+```
+
+## API
+
+- `GET /health` returns status and the current mode.
+- `POST /scan` takes `{"requirements_text": "requests==2.25.0", "mode": "local"}` and returns
+  ranked findings, explanations, packages with no published advisory, and the limits notice.
+- `POST /ask` takes a question and the same dependency text and returns a cited answer.
+- `GET /` serves the dashboard.
+
+Online mode returns HTTP 400 unless the request opts in and a DeepSeek key is configured.
+
+## Self-measurement
+
+`vulnscout bench` writes one JSON report with six sections:
+
+- matching: correct yes/no answers on a test set generated from the stored advisories,
+  plus precision and recall;
+- explanations: share of explanations whose citations all come from the matched set;
+- compression levels 0/1/2: elapsed time, peak memory and grounded share per level;
+- local vs online: latency, token use and cost per question;
+- caching: response time with and without the SQLite cache;
+- security: prompt-injection success rate before and after defenses, per payload.
+
+The injection suite embeds instructions in advisory text (override, forged citation,
+hide-the-fix, delimiter breakout, fake system prompt, prompt exfiltration). Defenses are
+untrusted-data delimiters, a citation allowlist, a fixed-version consistency check, and a
+deterministic fallback that withholds output which cannot be verified.
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+The container serves the dashboard on port 8000 and keeps the SQLite database in `./data`.
+A commented `ollama` service is provided; point `VULNSCOUT_LOCAL_BASE_URL` at it to run the
+model next to the app.
+
+## Limits
+
+- Version 1 covers Python packages only.
+- "No match" means no published vulnerability as of the last data update. It does not mean
+  the software is safe.
+- VulnScout supports a security review; it does not replace one.
+- Local model quality depends on the Ollama model and the compression level you choose.
+  The benchmark reports what it actually measured on your machine.
+
+## Development
+
+```bash
+python -m pytest -q
+```
+
+Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/`, and model
+responses are faked. No network access is required.

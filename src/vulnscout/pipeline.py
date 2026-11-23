@@ -1,0 +1,107 @@
+"""The shared scan pipeline used by both the CLI and the HTTP API."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from vulnscout.cache import ResponseCache
+from vulnscout.llm.client import LLMClient
+from vulnscout.llm.explain import explain_finding
+from vulnscout.llm.qa import answer_question
+from vulnscout.matching import match_packages
+from vulnscout.models import Advisory, Answer, Explanation, Finding, Package
+from vulnscout.osv_store import OSVStore
+from vulnscout.parsing import parse_requirements_text
+from vulnscout.ranking import rank_findings
+
+LIMITS_NOTICE = (
+    "Version 1 covers Python packages only. 'No match' means no published vulnerability "
+    "as of the last data update; it does not mean the software is safe. VulnScout supports "
+    "a security review and does not replace one."
+)
+
+
+@dataclass
+class ScanResult:
+    packages: list[Package]
+    findings: list[Finding]
+    explanations: list[Explanation]
+    no_match: list[str]
+
+
+def scan_text(
+    requirements_text: str,
+    store: OSVStore,
+    client: LLMClient | None = None,
+    cache: ResponseCache | None = None,
+    compression_level: int = 0,
+    explain: bool = True,
+    base_dir: Path | None = None,
+) -> ScanResult:
+    packages = parse_requirements_text(requirements_text, base_dir)
+    findings = rank_findings(match_packages(packages, store))
+    explanations: list[Explanation] = []
+    if explain and client is not None:
+        explanations = [
+            explain_finding(
+                finding, client, cache=cache, compression_level=compression_level
+            )
+            for finding in findings
+        ]
+    packages_with_findings = {finding.package.name for finding in findings}
+    no_match = sorted(
+        {package.name for package in packages if package.name not in packages_with_findings}
+    )
+    return ScanResult(packages, findings, explanations, no_match)
+
+
+def ask_text(
+    question: str,
+    requirements_text: str,
+    store: OSVStore,
+    client: LLMClient,
+    cache: ResponseCache | None = None,
+    base_dir: Path | None = None,
+) -> Answer:
+    packages = parse_requirements_text(requirements_text, base_dir)
+    findings = rank_findings(match_packages(packages, store))
+    return answer_question(question, findings, client, cache=cache)
+
+
+def advisory_dict(advisory: Advisory) -> dict:
+    return {
+        "id": advisory.id,
+        "aliases": list(advisory.aliases),
+        "summary": advisory.summary,
+        "severity": advisory.severity,
+        "cvss_score": advisory.cvss_score,
+        "fixed_version": advisory.fixed_version,
+        "references": list(advisory.references),
+    }
+
+
+def explanation_dict(explanation: Explanation) -> dict:
+    return {
+        "finding_id": explanation.finding_id,
+        "plain_explanation": explanation.plain_explanation,
+        "recommended_action": explanation.recommended_action,
+        "fixed_version": explanation.fixed_version,
+        "citations": list(explanation.citations),
+        "refused": explanation.refused,
+        "cached": explanation.cached,
+    }
+
+
+def finding_dict(finding: Finding, explanation: Explanation | None = None) -> dict:
+    payload = {
+        "rank": finding.rank,
+        "package": finding.package.name,
+        "version": finding.package.version,
+        "in_kev": finding.in_kev,
+        "reasons": list(finding.reasons),
+        "advisory": advisory_dict(finding.advisory),
+    }
+    if explanation is not None:
+        payload["explanation"] = explanation_dict(explanation)
+    return payload
