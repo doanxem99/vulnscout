@@ -18,7 +18,7 @@ BASE = dict(
     local_model="qwen2.5:1.5b-instruct",
     online_base_url="https://api.deepseek.com/v1",
     online_model="deepseek-chat",
-    deepseek_api_key=None,
+    online_api_key=None,
     online_opt_in=False,
     compression_level=0,
 )
@@ -243,4 +243,4 @@ def test_unreachable_model_returns_refusal_not_crash():
     with httpx.Client(transport=httpx.MockTransport(handler)) as http:
         exp = explain_finding(sample_finding(), LLMClient(settings, http_client=http))
     assert exp.refused is True
-    assert "unreachable" in exp.plain_explanation
+    assert "request failed" in exp.plain_explanation

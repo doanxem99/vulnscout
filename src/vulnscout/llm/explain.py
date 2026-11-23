@@ -182,8 +182,9 @@ def explain_finding(
 
     try:
         response = client.chat_json(system, user)
-    except LLMError:
-        return _fallback(finding, "the language model was unreachable")
+    except LLMError as exc:
+        detail = " ".join(str(exc).split())[:160]
+        return _fallback(finding, f"the model request failed: {detail}")
     payload = parse_json_object(response.content)
     if payload is None:
         fallback = _fallback(finding, "the language model did not return JSON")

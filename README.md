@@ -29,15 +29,21 @@ matter, why, and what to do first, with a source next to every claim.
 
 | | Local (default) | Online (opt-in) |
 |---|---|---|
-| Model | small open model through Ollama | DeepSeek API |
+| Model | small open model through Ollama | OpenCode Zen gateway running DeepSeek, or the DeepSeek API directly |
 | Internet | not needed | required |
 | Cost | free | paid per question |
 | Data leaving the machine | none | your question and the matched advisories |
 
 Matching and ranking stay on your machine in both modes, so your full dependency list is
-never sent. Online mode is off until you turn it on, and the notice names DeepSeek as the
-provider that receives the text. Both modes speak an OpenAI-compatible interface, so
-switching is configuration.
+never sent. Online mode is off until you turn it on, and the notice names the provider that
+will receive the text (the dashboard reads it from `GET /health`). Both modes speak an
+OpenAI-compatible interface, so switching is configuration.
+
+The default `.env.example` points online mode at OpenCode Zen
+(`https://opencode.ai/inference/openai/v1`, model `deepseek-v4.1-flash`) and sets the
+matching token prices for the cost benchmark. To call DeepSeek directly, set
+`VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`, `VULNSCOUT_ONLINE_MODEL=deepseek-chat`,
+and put the key in `DEEPSEEK_API_KEY`.
 
 ## Quick start
 

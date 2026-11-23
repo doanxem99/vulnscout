@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from vulnscout.cache import ResponseCache
-from vulnscout.config import Settings, load_settings
+from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError
@@ -25,10 +25,6 @@ from vulnscout.pipeline import (
 
 DASHBOARD = Path(__file__).parent / "dashboard" / "static" / "index.html"
 
-ONLINE_NOTICE = (
-    "Online mode: the question and the matched advisories are sent to the DeepSeek API "
-    "(https://api.deepseek.com). Your full dependency list is never sent."
-)
 LOCAL_NOTICE = (
     "Local mode: matching, ranking and explanations run on this machine through Ollama. "
     "Nothing leaves it."
@@ -54,24 +50,34 @@ def _request_settings(base: Settings, mode: str | None, opt_in: bool) -> Setting
     return replace(base, mode=resolved_mode, online_opt_in=bool(opt_in or base.online_opt_in))
 
 
+def _online_notice(settings: Settings) -> str:
+    return (
+        "Online mode: the question and the matched advisories are sent to the "
+        f"{online_provider_label(settings)} at {settings.online_base_url}. "
+        "Your full dependency list is never sent."
+    )
+
+
 def _guard_online(settings: Settings) -> None:
     if not settings.is_online:
         return
+    provider = online_provider_label(settings)
     if not settings.online_opt_in:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Online mode sends the question and the matched advisories to the DeepSeek API. "
-                "Tick the DeepSeek opt-in (or run 'vulnscout mode online --opt-in-deepseek') "
+                f"Online mode sends the question and the matched advisories to the {provider}. "
+                "Tick the provider opt-in (or run 'vulnscout mode online --opt-in-deepseek') "
                 "before using it."
             ),
         )
-    if not settings.deepseek_api_key:
+    if not settings.online_api_key:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Online mode needs DEEPSEEK_API_KEY in .env. DeepSeek receives the question and "
-                "the matched advisories only."
+                f"Online mode needs an API key for the {provider}: set "
+                "VULNSCOUT_ONLINE_API_KEY, OPENCODE_API_KEY or DEEPSEEK_API_KEY in .env. "
+                "Only the question and the matched advisories are sent."
             ),
         )
 
@@ -96,6 +102,8 @@ def create_app(
             "status": "ok",
             "mode": settings.mode,
             "online_opt_in": settings.online_opt_in,
+            "online_provider": online_provider_label(settings),
+            "online_model": settings.online_model,
         }
 
     @app.get("/", response_class=HTMLResponse)
@@ -130,7 +138,7 @@ def create_app(
         explanations = result.explanations
         return {
             "mode": resolved.mode,
-            "notice": ONLINE_NOTICE if resolved.is_online else LOCAL_NOTICE,
+            "notice": _online_notice(resolved) if resolved.is_online else LOCAL_NOTICE,
             "limits_notice": LIMITS_NOTICE,
             "packages": [{"name": p.name, "version": p.version} for p in result.packages],
             "no_match": result.no_match,

@@ -59,10 +59,11 @@ def test_api_health_and_dashboard(tmp_path: Path):
     assert health["status"] == "ok"
     assert health["mode"] == "local"
     assert health["online_opt_in"] is False
+    assert health["online_provider"] == "DeepSeek API"
     page = client.get("/")
     assert page.status_code == 200
     assert "VulnScout" in page.text
-    assert "DeepSeek" in page.text
+    assert "configured provider" in page.text
     assert "known exploited" in page.text
 
 

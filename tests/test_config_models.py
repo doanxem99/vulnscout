@@ -11,7 +11,7 @@ def test_default_settings_are_local_and_opt_in_false(tmp_path: Path, monkeypatch
     s = load_settings(env_file=tmp_path / "nonexistent.env")
     assert s.mode == "local"
     assert s.online_opt_in is False
-    assert s.deepseek_api_key is None
+    assert s.online_api_key is None
     assert "11434" in s.local_base_url
 
 

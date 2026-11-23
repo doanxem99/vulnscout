@@ -614,7 +614,7 @@ pyspark==2.4.0</textarea>
           <label class="mode-option">
             <input type="radio" name="mode" value="online">
             <span>Online (opt-in)
-              <span class="mode-note">DeepSeek API. Paid, needs internet.</span>
+              <span class="mode-note">Cloud API. Provider: <span id="provider-name">the configured provider</span>.</span>
             </span>
           </label>
         </fieldset>
@@ -623,7 +623,7 @@ pyspark==2.4.0</textarea>
       <div class="field" id="online-field" hidden>
         <label class="optin">
           <input type="checkbox" id="online-opt-in">
-          <span>I understand the question and the matched advisories are sent to DeepSeek. Matching and ranking still run on this machine; the full dependency list is never sent.</span>
+          <span>I understand the question and the matched advisories are sent to <span id="optin-provider">the configured provider</span>. Matching and ranking still run on this machine; the full dependency list is never sent.</span>
         </label>
       </div>
 
@@ -719,6 +719,15 @@ pyspark==2.4.0</textarea>
     input.addEventListener("change", syncMode);
   });
   onlineOptIn.addEventListener("change", syncMode);
+
+  fetch("/health")
+    .then(function (response) { return response.json(); })
+    .then(function (health) {
+      if (!health || !health.online_provider) return;
+      $("provider-name").textContent = health.online_provider;
+      $("optin-provider").textContent = health.online_provider;
+    })
+    .catch(function () { /* keep the generic provider label */ });
 
   function el(tag, className, text) {
     var node = document.createElement(tag);

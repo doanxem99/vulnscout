@@ -7,12 +7,10 @@ from dataclasses import dataclass
 
 import httpx
 
-from vulnscout.config import Settings
+from vulnscout.config import Settings, online_provider_label
 
-# DeepSeek deepseek-chat list prices, USD per million tokens. Static on purpose:
-# changing vendor prices must not change historical benchmark reports silently.
-PRICE_INPUT_PER_MTOK = 0.14
-PRICE_OUTPUT_PER_MTOK = 0.28
+# Vendor prices come from Settings so a different gateway reports its own cost.
+# Defaults are DeepSeek list prices in USD per million tokens.
 
 
 class OnlineOptInRequiredError(RuntimeError):
@@ -49,21 +47,22 @@ class LLMClient:
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
         if self.settings.is_online:
-            headers["Authorization"] = f"Bearer {self.settings.deepseek_api_key or ''}"
+            headers["Authorization"] = f"Bearer {self.settings.online_api_key or ''}"
         return headers
 
     def chat_json(self, system_prompt: str, user_prompt: str) -> LLMResponse:
         if self.settings.is_online:
+            provider = online_provider_label(self.settings)
             if not self.settings.online_opt_in:
                 raise OnlineOptInRequiredError(
-                    "Online mode sends the question and the matched advisories to the DeepSeek API. "
-                    "It stays off until you opt in (VULNSCOUT_ONLINE_OPT_IN=1 or 'vulnscout mode "
-                    "online --opt-in-deepseek')."
+                    f"Online mode sends the question and the matched advisories to the "
+                    f"{provider}. It stays off until you opt in (VULNSCOUT_ONLINE_OPT_IN=1 or "
+                    "'vulnscout mode online --opt-in-deepseek')."
                 )
-            if not self.settings.deepseek_api_key:
+            if not self.settings.online_api_key:
                 raise OnlineOptInRequiredError(
-                    "Online mode needs DEEPSEEK_API_KEY in .env; DeepSeek receives the question and "
-                    "the matched advisories."
+                    f"Online mode needs an API key for the {provider}: set "
+                    "VULNSCOUT_ONLINE_API_KEY, OPENCODE_API_KEY or DEEPSEEK_API_KEY in .env."
                 )
 
         body = {
@@ -107,8 +106,8 @@ class LLMClient:
         cost = 0.0
         if self.settings.is_online:
             cost = (
-                prompt_tokens / 1_000_000 * PRICE_INPUT_PER_MTOK
-                + completion_tokens / 1_000_000 * PRICE_OUTPUT_PER_MTOK
+                prompt_tokens / 1_000_000 * self.settings.price_input_per_mtok
+                + completion_tokens / 1_000_000 * self.settings.price_output_per_mtok
             )
         return LLMResponse(
             content=content,

@@ -14,7 +14,7 @@ import httpx
 from vulnscout.api import create_app
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
-from vulnscout.config import Settings, load_settings
+from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError, parse_requirements
@@ -25,10 +25,12 @@ from vulnscout.pipeline import (
     scan_text,
 )
 
-ONLINE_NOTICE = (
-    "Online mode sends the question and the matched advisories to the DeepSeek API "
-    "(https://api.deepseek.com). Your full dependency list is never sent."
-)
+def _online_notice(settings: Settings) -> str:
+    return (
+        "Online mode sends the question and the matched advisories to the "
+        f"{online_provider_label(settings)} at {settings.online_base_url}. "
+        "Your full dependency list is never sent."
+    )
 
 
 def _settings(db: str | None) -> Settings:
@@ -113,7 +115,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             print(f"    {explanation.plain_explanation}")
             print(f"    Action: {explanation.recommended_action}")
             if explanation.refused:
-                print("    Note: explanation withheld by the citation check.")
+                print("    Note: this is a deterministic fallback, not model prose.")
         else:
             print(
                 "    Action: "
@@ -180,8 +182,11 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 def _cmd_bench(args: argparse.Namespace) -> int:
     settings = _settings(args.db)
     store = _store(settings)
-    online = LLMClient(replace(settings, mode="online")) if settings.is_online else None
-    report = run_benchmarks(store, LLMClient(settings), online_client=online)
+    local_client = LLMClient(replace(settings, mode="local"))
+    online_client = (
+        LLMClient(replace(settings, mode="online")) if settings.is_online else None
+    )
+    report = run_benchmarks(store, local_client, online_client=online_client)
     print(json.dumps(report, indent=2))
     return 0
 
@@ -207,18 +212,19 @@ def _write_env(key: str, value: str) -> Path:
 def _cmd_mode(args: argparse.Namespace) -> int:
     if args.value is None:
         settings = load_settings()
+        notice = _online_notice(settings)
         print(f"Mode: {settings.mode}")
         print(f"Online opt-in: {'yes' if settings.online_opt_in else 'no'}")
         print(f"Local model: {settings.local_model} at {settings.local_base_url}")
         print(f"Online model: {settings.online_model} at {settings.online_base_url}")
         print(
-            "Online mode is off by default. " + ONLINE_NOTICE
+            "Online mode is off by default. " + notice
             if settings.mode == "local"
-            else ONLINE_NOTICE
+            else notice
         )
         return 0
     if args.value == "online" and not args.opt_in_deepseek:
-        print(ONLINE_NOTICE, file=sys.stderr)
+        print(_online_notice(load_settings()), file=sys.stderr)
         print(
             "Refusing to enable online mode without --opt-in-deepseek.", file=sys.stderr
         )
@@ -226,7 +232,7 @@ def _cmd_mode(args: argparse.Namespace) -> int:
     path = _write_env("VULNSCOUT_MODE", args.value)
     if args.value == "online":
         _write_env("VULNSCOUT_ONLINE_OPT_IN", "1")
-        print(ONLINE_NOTICE)
+        print(_online_notice(load_settings()))
     else:
         _write_env("VULNSCOUT_ONLINE_OPT_IN", "0")
         print("Mode set to local: matching and explanations stay on this machine.")
