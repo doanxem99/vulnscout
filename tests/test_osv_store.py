@@ -23,7 +23,12 @@ def _store(tmp_path: Path) -> OSVStore:
 def test_cvss_v3_base_score():
     assert cvss_v3_base_score("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") == 9.8
     assert cvss_v3_base_score("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N") == 5.3
+    # v3.0 uses the same base formula as v3.1.
+    assert cvss_v3_base_score("CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") == 9.8
+    assert cvss_v3_base_score("CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H") == 10.0
+    assert cvss_v3_base_score("CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H") == 7.8
     assert cvss_v3_base_score("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N") is None
+    assert cvss_v3_base_score("CVSS:3.1/AV:X/AC:L") is None
 
 
 def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):

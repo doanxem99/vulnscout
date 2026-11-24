@@ -32,8 +32,13 @@ _CIA = {"H": 0.56, "L": 0.22, "N": 0.0}
 
 
 def cvss_v3_base_score(vector: str) -> float | None:
-    """Compute the CVSS v3.1 base score from a vector string. None if unparsable."""
-    if not vector.startswith("CVSS:3"):
+    """CVSS v3.0/v3.1 base score. Both versions share the same base formula.
+
+    v3.1 only clarified rounding; v3.0 is scored with the same arithmetic, which
+    matches the FIRST v3.0 example vectors. v4 vectors return None on purpose and
+    the caller falls back to the qualitative severity label.
+    """
+    if not vector.startswith("CVSS:3.0/") and not vector.startswith("CVSS:3.1/"):
         return None
     try:
         m = dict(item.split(":", 1) for item in vector.split("/")[1:])

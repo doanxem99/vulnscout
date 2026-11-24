@@ -57,6 +57,21 @@ def test_benchmark_reports_online_comparison_when_client_given(tmp_path: Path):
     assert report["local_vs_online"]["online"]["cost_usd_per_question"] >= 0.0
 
 
+def test_benchmark_uses_hand_labelled_cases(tmp_path: Path):
+    store = _store(tmp_path)
+    client = FakeLLMClient({"plain_explanation": "x", "recommended_action": "y", "fixed_version": None, "citations": ["GHSA-1"]})
+    cases = [
+        {"package": "requests", "version": "2.25.0", "expected_affected": True},
+        {"package": "requests", "version": "2.33.0", "expected_affected": False},
+    ]
+    report = run_benchmarks(
+        store, local_client=client, cache_db=tmp_path / "cache4.db", matching_cases=cases
+    )
+    assert report["matching"]["label_source"] == "labelled"
+    assert report["matching"]["cases"] == 2
+    assert report["matching"]["accuracy"] == 1.0
+
+
 def test_benchmark_derives_packages_from_store_when_not_given(tmp_path: Path):
     store = _store(tmp_path)
     client = FakeLLMClient("{}")

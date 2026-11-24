@@ -25,6 +25,22 @@ def test_example_requirements_is_pinned():
     assert pins and all("==" in line for line in pins)
 
 
+def test_ci_workflow_runs_the_offline_suite():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "actions/setup-python" in workflow
+    assert "python -m pytest -q" in workflow
+    assert 'python-version: "3.12"' in workflow
+
+
+def test_hand_labelled_matching_cases_are_present():
+    import json
+
+    cases = json.loads((ROOT / "examples" / "matching_cases.json").read_text(encoding="utf-8"))
+    assert len(cases) >= 10
+    assert all({"package", "version", "expected_affected"} <= set(item) for item in cases)
+    assert {item["expected_affected"] for item in cases} == {True, False}
+
+
 def test_pyproject_declares_console_script_and_package_data():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'vulnscout = "vulnscout.cli:main"' in pyproject

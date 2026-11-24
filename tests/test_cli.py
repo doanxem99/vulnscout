@@ -95,6 +95,13 @@ def test_cli_survives_a_closed_pipe(tmp_path: Path, monkeypatch):
     assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 0
 
 
+def test_cli_bench_rejects_invalid_cases_file(tmp_path: Path, capsys):
+    bad = tmp_path / "cases.json"
+    bad.write_text('{"package": "requests"}', encoding="utf-8")
+    assert main(["bench", "--db", str(_db(tmp_path)), "--cases", str(bad)]) == 1
+    assert "Invalid --cases file" in capsys.readouterr().err
+
+
 def test_cli_mode_show_and_online_guard(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["mode"]) == 0

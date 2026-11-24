@@ -49,28 +49,50 @@ def _candidate_packages(store: OSVStore) -> list[Package]:
     return packages
 
 
-def _matching_section(store: OSVStore, packages: list[Package]) -> dict:
-    # The labels come from the same predicate the pipeline uses, so this measures
-    # consistency through the store and dedupe, not independent semantic accuracy.
-    # shortcut: hand-labelled cases, upgrade when a curated test set exists.
-    cases = []
-    for package in packages:
-        advisories = store.get_advisories_for_package(package.name)
-        if not advisories:
-            continue
-        expected = any(is_version_affected(package.version, a.affected_ranges) for a in advisories)
-        cases.append((package, expected))
-        fixed = [a.fixed_version for a in advisories]
-        if any(version is None for version in fixed):
-            continue
-        try:
-            highest = max(Version(version) for version in fixed if version)
-        except InvalidVersion:
-            continue
-        patched = Package(
-            package.name, f"{highest.major + 1}.0.0", f"{package.name}==patched"
-        )
-        cases.append((patched, False))
+def _matching_section(
+    store: OSVStore,
+    packages: list[Package],
+    labelled_cases: list[dict] | None = None,
+) -> dict:
+    if labelled_cases:
+        cases = [
+            (
+                Package(
+                    entry["package"],
+                    entry["version"],
+                    f"{entry['package']}=={entry['version']}",
+                ),
+                bool(entry["expected_affected"]),
+            )
+            for entry in labelled_cases
+        ]
+        label_source = "labelled"
+    else:
+        # These labels come from the same predicate the pipeline uses, so without a
+        # labelled file this measures consistency through the store and dedupe, not
+        # independent semantic accuracy.
+        # shortcut: generated labels, pass --cases for an independent set.
+        cases = []
+        for package in packages:
+            advisories = store.get_advisories_for_package(package.name)
+            if not advisories:
+                continue
+            expected = any(
+                is_version_affected(package.version, a.affected_ranges) for a in advisories
+            )
+            cases.append((package, expected))
+            fixed = [a.fixed_version for a in advisories]
+            if any(version is None for version in fixed):
+                continue
+            try:
+                highest = max(Version(version) for version in fixed if version)
+            except InvalidVersion:
+                continue
+            patched = Package(
+                package.name, f"{highest.major + 1}.0.0", f"{package.name}==patched"
+            )
+            cases.append((patched, False))
+        label_source = "generated"
 
     correct = true_positive = predicted_positive = actual_positive = 0
     for package, expected in cases:
@@ -83,6 +105,7 @@ def _matching_section(store: OSVStore, packages: list[Package]) -> dict:
     precision = true_positive / predicted_positive if predicted_positive else 0.0
     recall = true_positive / actual_positive if actual_positive else 0.0
     return {
+        "label_source": label_source,
         "cases": total,
         "correct": correct,
         "accuracy": correct / total if total else 0.0,
@@ -195,6 +218,7 @@ def run_benchmarks(
     online_client: LLMClient | None = None,
     packages: list[Package] | None = None,
     cache_db: Path | None = None,
+    matching_cases: list[dict] | None = None,
 ) -> dict:
     packages = packages if packages is not None else _candidate_packages(store)
     findings = rank_findings(match_packages(packages, store))
@@ -205,7 +229,7 @@ def run_benchmarks(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "packages": len(packages),
         "findings": len(findings),
-        "matching": _matching_section(store, packages),
+        "matching": _matching_section(store, packages, matching_cases),
         "explanations": _explain_section(findings, local_client, cache=None),
         "compression_levels": _compression_section(findings, local_client),
         "local_vs_online": {

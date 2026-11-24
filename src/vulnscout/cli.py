@@ -182,11 +182,30 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 def _cmd_bench(args: argparse.Namespace) -> int:
     settings = _settings(args.db)
     store = _store(settings)
+    matching_cases = None
+    if args.cases:
+        try:
+            matching_cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+            if not isinstance(matching_cases, list) or not all(
+                {"package", "version", "expected_affected"} <= set(item)
+                for item in matching_cases
+            ):
+                raise ValueError(
+                    "expected a JSON list of {package, version, expected_affected} objects"
+                )
+        except (OSError, ValueError) as exc:
+            print(f"Invalid --cases file: {exc}", file=sys.stderr)
+            return 1
     local_client = LLMClient(replace(settings, mode="local"))
     online_client = (
         LLMClient(replace(settings, mode="online")) if settings.is_online else None
     )
-    report = run_benchmarks(store, local_client, online_client=online_client)
+    report = run_benchmarks(
+        store,
+        local_client,
+        online_client=online_client,
+        matching_cases=matching_cases,
+    )
     print(json.dumps(report, indent=2))
     return 0
 
@@ -276,6 +295,10 @@ def build_parser() -> argparse.ArgumentParser:
     bench = sub.add_parser("bench", help="Run the self-measurement harness.")
     bench.add_argument("--db", help="SQLite database path")
     bench.add_argument("--json", action="store_true")
+    bench.add_argument(
+        "--cases",
+        help="JSON file of hand-labelled {package, version, expected_affected} cases",
+    )
     bench.set_defaults(func=_cmd_bench)
 
     mode = sub.add_parser("mode", help="Show or change the model mode.")

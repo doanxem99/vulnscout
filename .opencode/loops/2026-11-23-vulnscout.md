@@ -25,5 +25,8 @@ Benchmark, measured, 3 questions: local qwen2.5:1.5b 5.71 s and $0 per question;
 Demo state: local mode by default; online is one toggle away in the dashboard and costs about 0.03 cents per finding.
 Dashboard re-verified live: provider label filled from /health, opt-in notice names the Go gateway, scan button gated on opt-in, online scan rendered 4 records with real prose, console clean, Lighthouse accessibility 1.0 and best practices 1.0. Hardcoded "DeepSeek" status strings removed in favour of the provider label.
 Withdrawn advisories: sync now deletes records OSV marks withdrawn, and reconciles advisories indexed before but absent from the latest batch by re-fetching them (corrected records are refreshed, withdrawn or 404 records are dropped). Matching skips withdrawn rows defensively. 91 tests pass; live double sync keeps 55 advisories and 28 findings.
+CVSS 3.0: verified that v3.0 and v3.1 share the base formula; official FIRST example vectors added as tests for both versions and scope-changed vectors. v4 still falls back to the qualitative label by design.
+Accuracy: hand-labelled `examples/matching_cases.json` (11 cases, derived from published fix boundaries) scores 11/11 through the real store. `vulnscout bench --cases` selects it and the report records `label_source`.
+CI: `.github/workflows/ci.yml` runs pytest and CLI smoke on Python 3.12 for push and pull request. 95 tests pass.
 Stop reason:
 Degraded: finish review uses a general reviewer (kimi-k3.1-pro), not the impeccable-finish-reviewer agent, which this harness does not ship. Online model calls not exercised against a paid account.

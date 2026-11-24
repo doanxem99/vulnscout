@@ -81,6 +81,7 @@ vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
 vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
 vulnscout bench                               # accuracy, speed, cost, injection report
+vulnscout bench --cases examples/matching_cases.json   # bench against hand labels
 vulnscout mode                                # show the current mode
 vulnscout mode online --opt-in-deepseek       # enable online mode, with the notice
 vulnscout mode local                          # back to offline
@@ -101,7 +102,8 @@ Online mode returns HTTP 400 unless the request opts in and a DeepSeek key is co
 `vulnscout bench` writes one JSON report with six sections:
 
 - matching: correct yes/no answers on a test set generated from the stored advisories,
-  plus precision and recall;
+  plus precision and recall. Labels generated this way measure pipeline consistency, so
+  pass `--cases examples/matching_cases.json` to score against a hand-labelled set instead;
 - explanations: share of explanations whose citations all come from the matched set;
 - compression levels 0/1/2: elapsed time, peak memory and grounded share per level;
 - local vs online: latency, token use and cost per question;

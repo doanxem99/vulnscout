@@ -1,0 +1,13 @@
+[
+  {"package": "requests", "version": "2.25.0", "expected_affected": true, "why": "published fixes include 2.31.0 and 2.32.4"},
+  {"package": "requests", "version": "2.33.0", "expected_affected": false, "why": "no stored advisory range covers 2.33.0"},
+  {"package": "pyyaml", "version": "5.3.1", "expected_affected": true, "why": "GHSA-8q59-q68h-6hv4 is fixed in 5.4"},
+  {"package": "pyyaml", "version": "5.4", "expected_affected": false, "why": "5.4 is the fixed version"},
+  {"package": "jinja2", "version": "2.11.2", "expected_affected": true, "why": "five stored advisories cover it"},
+  {"package": "jinja2", "version": "3.1.6", "expected_affected": false, "why": "highest stored fix is 3.1.6"},
+  {"package": "urllib3", "version": "1.26.4", "expected_affected": true, "why": "eleven stored advisories cover it"},
+  {"package": "urllib3", "version": "2.8.0", "expected_affected": false, "why": "highest stored fix is 2.8.0"},
+  {"package": "pyspark", "version": "2.4.0", "expected_affected": true, "why": "includes the CISA KEV advisory fixed in 3.1.3"},
+  {"package": "pyspark", "version": "3.3.2", "expected_affected": true, "why": "two advisories remain, fixed in 3.4.0 and 3.4.4"},
+  {"package": "pyspark", "version": "3.4.4", "expected_affected": false, "why": "highest stored fix is 3.4.4"}
+]
