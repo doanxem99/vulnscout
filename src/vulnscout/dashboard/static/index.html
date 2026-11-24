@@ -700,6 +700,7 @@ pyspark==2.4.0</textarea>
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var lastScan = null;
   var scannedRequirements = "";
+  var providerLabel = "the configured provider";
 
   function mode() {
     var checked = form.querySelector('input[name="mode"]:checked');
@@ -711,7 +712,7 @@ pyspark==2.4.0</textarea>
     onlineField.hidden = !online;
     button.disabled = online && !onlineOptIn.checked;
     railStatus.textContent = online
-      ? "Online mode. Matched advisories go to DeepSeek."
+      ? "Online mode. Matched advisories go to " + providerLabel + "."
       : "Ready. Local mode, no network.";
   }
 
@@ -724,6 +725,7 @@ pyspark==2.4.0</textarea>
     .then(function (response) { return response.json(); })
     .then(function (health) {
       if (!health || !health.online_provider) return;
+      providerLabel = health.online_provider;
       $("provider-name").textContent = health.online_provider;
       $("optin-provider").textContent = health.online_provider;
     })
@@ -884,7 +886,7 @@ pyspark==2.4.0</textarea>
       .then(function (data) {
         render(data);
         railStatus.textContent = data.mode === "online"
-          ? "Online mode. Matched advisories were sent to DeepSeek."
+          ? "Online mode. Matched advisories were sent to " + providerLabel + "."
           : "Local mode. Nothing left this machine.";
         button.textContent = "Scan dependencies";
         syncMode();

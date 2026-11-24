@@ -109,6 +109,57 @@ def test_kev_sync_replaces_stale_entries(tmp_path: Path):
     assert ids == {item["cveID"] for item in kev["vulnerabilities"]}
 
 
+def test_withdrawn_advisory_is_removed_on_resync(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    full = osv["results"][0]["vulns"][0]
+    withdrawn = dict(full, withdrawn="2026-11-01T00:00:00Z")
+    calls = {"count": 0, "fetches": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return httpx.Response(200, json={"results": [{"vulns": [{"id": full["id"]}]}]})
+            return httpx.Response(200, json={"results": [{"vulns": []}]})
+        calls["fetches"] += 1
+        return httpx.Response(200, json=full if calls["fetches"] == 1 else withdrawn)
+
+    package = Package("requests", "2.25.0", "requests==2.25.0")
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages([package], client=client)
+        assert store.get_advisories_for_package("requests"), "first sync should store the advisory"
+        store.sync_packages([package], client=client)
+    assert store.get_advisories_for_package("requests") == []
+
+
+def test_advisory_absent_from_batch_is_refreshed_or_dropped(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    full = osv["results"][0]["vulns"][0]
+    corrected = dict(full, summary="Corrected summary")
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return httpx.Response(200, json={"results": [{"vulns": [{"id": full["id"]}]}]})
+            return httpx.Response(200, json={"results": [{"vulns": []}]})
+        return httpx.Response(200, json=corrected)
+
+    package = Package("requests", "2.25.0", "requests==2.25.0")
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages([package], client=client)
+        store.sync_packages([package], client=client)
+    stored = store.get_advisories_for_package("requests")
+    assert stored and stored[0].summary == "Corrected summary"
+
+
 def test_sync_kev_falls_back_to_the_github_mirror(tmp_path: Path):
     import httpx
 

@@ -132,6 +132,18 @@ class OSVStore:
         conn.execute("PRAGMA journal_mode=WAL")
         return conn
 
+    def _delete_advisory(self, conn: sqlite3.Connection, advisory_id: str) -> None:
+        conn.execute("DELETE FROM advisories WHERE id = ?", (advisory_id,))
+        conn.execute("DELETE FROM package_index WHERE advisory_id = ?", (advisory_id,))
+
+    def _indexed_ids(self, package_name: str) -> set[str]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT advisory_id FROM package_index WHERE package_name = ?",
+                (canonicalize_name(package_name),),
+            ).fetchall()
+        return {row[0] for row in rows}
+
     def init_db(self) -> None:
         with self._connect() as conn:
             conn.executescript(
@@ -169,6 +181,9 @@ class OSVStore:
             for package, result in zip(packages, rows):
                 name = canonicalize_name(package.name)
                 for vuln in result.get("vulns", []):
+                    if vuln.get("withdrawn"):
+                        self._delete_advisory(conn, vuln["id"])
+                        continue
                     conn.execute(
                         "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
                         (vuln["id"], json.dumps(vuln), now),
@@ -193,13 +208,52 @@ class OSVStore:
         owned = client is None
         client = client or httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT})
         try:
+            existing = {canonicalize_name(p.name): self._indexed_ids(p.name) for p in packages}
             response = client.post(OSV_BATCH_URL, json=body)
             response.raise_for_status()
             data = response.json()
-            return self._store_full_records(client, packages, data["results"])
+            stored = self._store_full_records(client, packages, data["results"])
+            self._reconcile_stale(client, packages, data["results"], existing)
+            return stored
         finally:
             if owned:
                 client.close()
+
+    def _reconcile_stale(
+        self,
+        client: httpx.Client,
+        packages: list[Package],
+        results: list[dict],
+        existing: dict[str, set[str]],
+    ) -> None:
+        """Refresh or drop advisories that were indexed before but are absent now."""
+        now = datetime.now(timezone.utc).isoformat()
+        for package, result in zip(packages, results):
+            name = canonicalize_name(package.name)
+            current = {vuln["id"] for vuln in result.get("vulns", [])}
+            stale = existing.get(name, set()) - current
+            for advisory_id in stale:
+                try:
+                    response = client.get(f"{OSV_VULN_URL}/{advisory_id}")
+                    if response.status_code == 404:
+                        with self._connect() as conn:
+                            self._delete_advisory(conn, advisory_id)
+                        continue
+                    response.raise_for_status()
+                    raw = response.json()
+                except httpx.HTTPError:
+                    continue
+                with self._connect() as conn:
+                    if raw.get("withdrawn"):
+                        self._delete_advisory(conn, advisory_id)
+                        continue
+                    conn.execute(
+                        "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+                        (advisory_id, json.dumps(raw), now),
+                    )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, advisory_id)
+                    )
 
     def _store_full_records(
         self, client: httpx.Client, packages: list[Package], results: list[dict]
@@ -281,7 +335,7 @@ class OSVStore:
         seen: set[str] = set()
         for (raw_json,) in rows:
             raw = json.loads(raw_json)
-            if raw["id"] in seen:
+            if raw["id"] in seen or raw.get("withdrawn"):
                 continue
             seen.add(raw["id"])
             advisories.append(advisory_from_osv(raw, name))
