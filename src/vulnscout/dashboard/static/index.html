@@ -565,6 +565,15 @@
     margin-bottom: 0.3rem;
   }
 
+  @media (min-width: 1101px) {
+    h1, .record-summary { white-space: nowrap; }
+  }
+
+  @media (max-width: 1100px) {
+    .main-head { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+    .record-summary { text-align: left; }
+  }
+
   @media (max-width: 900px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
     .rail { position: static; min-height: 0; }
@@ -816,14 +825,13 @@ pyspark==2.4.0</textarea>
     var counts = data.findings.length;
     var exploited = data.findings.filter(function (f) { return f.in_kev; }).length;
     summary.textContent = "";
-    var strong = el("strong", "", String(counts));
-    summary.appendChild(strong);
+    summary.appendChild(el("strong", "", String(counts)));
     summary.appendChild(document.createTextNode(counts === 1 ? " record" : " records"));
     summary.appendChild(document.createTextNode(" / "));
-    var strongKev = el("strong", "", String(exploited));
-    summary.appendChild(strongKev);
-    summary.appendChild(document.createTextNode(exploited === 1 ? " exploited stamp" : " exploited stamps"));
-    summary.appendChild(document.createTextNode(" / " + data.no_match.length + " without published advisories"));
+    summary.appendChild(el("strong", "", String(exploited)));
+    summary.appendChild(
+      document.createTextNode(exploited === 1 ? " exploited stamp" : " exploited stamps")
+    );
 
     if (!counts) {
       emptyState.hidden = false;

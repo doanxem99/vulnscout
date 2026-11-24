@@ -83,6 +83,28 @@ def test_qa_refuses_unverified_safety_claims():
     assert "withheld" in answer.answer
 
 
+PROXY = Finding(
+    Package("requests", "2.25.0", "requests==2.25.0"),
+    Advisory(
+        "GHSA-j8r2-6x86-q33q",
+        "requests",
+        "Unintended leak of Proxy-Authorization header in requests",
+        "The header is forwarded on cross-origin redirects.",
+        ("CVE-2023-32681",),
+        6.1,
+        (AffectedRange("0", "2.31.0", None),),
+        "2.31.0",
+    ),
+)
+
+
+def test_qa_stems_plural_and_narrows_context_to_the_matching_finding():
+    relevant = retrieve_relevant_findings(
+        "which of these affect proxies?", [YAML, REQUESTS, PROXY]
+    )
+    assert [f.advisory.id for f in relevant] == ["GHSA-j8r2-6x86-q33q"]
+
+
 def test_qa_cache_hit(tmp_path: Path):
     cache = ResponseCache(tmp_path / "qa.db")
     client = FakeLLMClient(

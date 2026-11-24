@@ -141,4 +141,6 @@ python -m pytest -q
 ```
 
 Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/`, and model
-responses are faked. No network access is required.
+responses are faked. No network access is required. `requirements.lock` pins the exact
+versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.lock`
+after a deliberate dependency change.

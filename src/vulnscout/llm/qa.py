@@ -19,9 +19,19 @@ _STOPWORDS = {
 }
 
 
+def _stem(token: str) -> str:
+    if token.endswith("ies") and len(token) > 4:
+        return token[:-3] + "y"
+    if token.endswith("es") and token[:-2].endswith(("x", "s", "ch", "sh")):
+        return token[:-2]
+    if token.endswith("s") and not token.endswith("ss") and len(token) > 3:
+        return token[:-1]
+    return token
+
+
 def _tokens(text: str) -> set[str]:
     return {
-        token
+        _stem(token)
         for token in re.findall(r"[a-z0-9][a-z0-9_.-]{1,}", text.lower())
         if token not in _STOPWORDS
     }
@@ -52,8 +62,13 @@ def retrieve_relevant_findings(
                 score += 1
         scored.append((score, index, finding))
     ranked = sorted(scored, key=lambda item: (-item[0], item[1]))
-    selected = [item[2] for item in ranked[:top_k] if item[0] > 0]
-    return selected or [item[2] for item in ranked[:top_k]]
+    best = ranked[0][0]
+    if best <= 0:
+        return [item[2] for item in ranked[:top_k]]
+    # Keep only findings sharing enough of the question's distinctive terms.
+    cutoff = best * 0.5
+    selected = [item[2] for item in ranked[:top_k] if item[0] >= cutoff]
+    return selected or [ranked[0][2]]
 
 
 def _refused(question: str, findings: list[Finding], reason: str) -> Answer:
