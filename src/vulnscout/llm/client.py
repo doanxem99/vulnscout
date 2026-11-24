@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import dataclass
 
 import httpx
@@ -34,6 +35,8 @@ class LLMClient:
     def __init__(self, settings: Settings, http_client: httpx.Client | None = None):
         self.settings = settings
         self._client = http_client
+        # Go routes and caches prompts per conversation; keep one id per client.
+        self.session_id = uuid.uuid4().hex
 
     @property
     def model(self) -> str:
@@ -45,7 +48,11 @@ class LLMClient:
         return base.rstrip("/")
 
     def _headers(self) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "VulnScout/0.1 (Python dependency vulnerability assistant)",
+            "x-opencode-session": self.session_id,
+        }
         if self.settings.is_online:
             headers["Authorization"] = f"Bearer {self.settings.online_api_key or ''}"
         return headers

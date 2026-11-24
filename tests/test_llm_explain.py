@@ -139,6 +139,39 @@ def test_explain_rejects_downgrade_advice():
     assert "below the published fix" in exp.plain_explanation
 
 
+def test_online_provider_label_names_go_and_zen():
+    from dataclasses import replace
+
+    from vulnscout.config import online_provider_label
+
+    base = Settings()
+    go = replace(
+        base, online_base_url="https://opencode.ai/inference/go/v1", online_model="deepseek-v4.1-flash"
+    )
+    zen = replace(base, online_base_url="https://opencode.ai/inference/openai/v1")
+    assert online_provider_label(go) == "OpenCode Go gateway (model deepseek-v4.1-flash)"
+    assert online_provider_label(zen).startswith("OpenCode Zen gateway")
+    assert online_provider_label(base) == "DeepSeek API"
+
+
+def test_client_sends_session_and_user_agent_headers():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["session"] = request.headers.get("x-opencode-session")
+        captured["ua"] = request.headers.get("user-agent")
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "{}"}}], "usage": {}},
+        )
+
+    settings = Settings(**BASE)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http:
+        LLMClient(settings, http_client=http).chat_json("sys", "usr")
+    assert captured["session"] and len(captured["session"]) == 32
+    assert captured["ua"].startswith("VulnScout/")
+
+
 def test_compression_levels_shrink_prompt():
     finding = sample_finding()
     prompts = [format_finding_prompt(finding, level) for level in (0, 1, 2)]

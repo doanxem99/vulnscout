@@ -39,12 +39,17 @@ never sent. Online mode is off until you turn it on, and the notice names the pr
 will receive the text (the dashboard reads it from `GET /health`). Both modes speak an
 OpenAI-compatible interface, so switching is configuration.
 
-The default `.env.example` points online mode at OpenCode Zen
-(`https://opencode.ai/inference/openai/v1`, model `deepseek-v4.1-flash`) and sets the
-matching token prices for the cost benchmark. Zen model calls bill against OpenCode Models
-credits; an OpenCode Go subscription does not cover them, and the Go endpoint requires an
-OpenCode client session header, so it is not usable from this app. To call DeepSeek
-directly, set `VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`,
+The default `.env.example` points online mode at the OpenCode Go gateway
+(`https://opencode.ai/inference/go/v1`, model `deepseek-v4.1-flash`) and sets the list token
+prices for the cost benchmark. The client identifies itself with a VulnScout user agent and
+sends a stable `x-opencode-session` header per run, which OpenCode Go requires for routing
+and prompt caching. Go bills against your Go allowance; the console may apply peak-hour
+multipliers, so the reported cost is a list-price estimate.
+
+To bill against OpenCode Models credits instead, set
+`VULNSCOUT_ONLINE_BASE_URL=https://opencode.ai/inference/openai/v1` and the Zen prices
+($0.12 / $0.48 per million tokens for `deepseek-v4.1-flash`). To call DeepSeek directly, set
+`VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`,
 `VULNSCOUT_ONLINE_MODEL=deepseek-chat`, and put the key in `DEEPSEEK_API_KEY`.
 
 ## Quick start

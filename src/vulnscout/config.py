@@ -46,8 +46,11 @@ def _flag(value: str | None, default: bool = False) -> bool:
 
 def online_provider_label(settings: Settings) -> str:
     """Name the provider that actually receives online text, from the configured URL."""
-    host = urlparse(settings.online_base_url).hostname or settings.online_base_url
+    parsed = urlparse(settings.online_base_url)
+    host = parsed.hostname or settings.online_base_url
     if "opencode.ai" in host:
+        if "/go" in parsed.path:
+            return f"OpenCode Go gateway (model {settings.online_model})"
         return f"OpenCode Zen gateway (model {settings.online_model})"
     if "deepseek.com" in host:
         return "DeepSeek API"
