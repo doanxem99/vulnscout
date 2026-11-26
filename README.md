@@ -140,6 +140,9 @@ model next to the app.
 python -m pytest -q
 ```
 
+Build a wheel with `python -m build --wheel`; the wheel ships the dashboard HTML, so
+`pip install dist/vulnscout-*.whl` in a clean environment serves the same page.
+
 Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/`, and model
 responses are faked. No network access is required. `requirements.lock` pins the exact
 versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.lock`

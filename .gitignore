@@ -5,4 +5,7 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+build/
+dist/
+*.egg-info/
 node_modules/
