@@ -16,3 +16,4 @@ Log:
 - [6] act: independent review (kimi-k3.1-pro): 11 findings, 0 P0, 4 P1. Fixed P1s (dedupe per name+version, skipped reporting for Poetry git/path/list, Pipfile unpinned, uv local/virtual) and P2s (marker evaluation, === arbitrary equality, locked-version validation, strict pyproject.toml detection, no-match output shows version and provenance, malformed lock files) | observe: 120 passed | check: green
 Stop reason: build loop complete; review findings folded
 Degraded: none
+Finish: branch `feat/phase2-sources` -> PR #2 (both checks green) -> squash-merged to `main`; tag `v0.2.0` pushed; main and tag CI runs green. Main verification: 120 passed; `vulnscout scan -r tests/fixtures/sources/pep621/pyproject.toml` after sync gives 11 findings; `--installed` gives 27 packages, all labelled `resolved_from`.
