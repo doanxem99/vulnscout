@@ -140,7 +140,10 @@ def create_app(
             "mode": resolved.mode,
             "notice": _online_notice(resolved) if resolved.is_online else LOCAL_NOTICE,
             "limits_notice": LIMITS_NOTICE,
-            "packages": [{"name": p.name, "version": p.version} for p in result.packages],
+            "packages": [
+                {"name": p.name, "version": p.version, "resolved_from": p.resolved_from}
+                for p in result.packages
+            ],
             "no_match": result.no_match,
             "findings": [
                 finding_dict(finding, explanations[index] if index < len(explanations) else None)

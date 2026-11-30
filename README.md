@@ -72,11 +72,40 @@ unreachable. `--no-llm` skips explanation calls entirely.
 If `cisa.gov` rejects the KEV download (it can return 403 for some networks), the sync
 falls back to CISA's official GitHub mirror and prints the source it used.
 
+## Inputs
+
+`-r` accepts any of these; the format is detected from the file name.
+
+| File | What is read |
+| --- | --- |
+| `requirements*.txt` | pinned lines; a bare name resolves from the installed environment |
+| `pyproject.toml` | PEP 621 `[project].dependencies`, Poetry dependencies and groups; exact pins are kept, ranges resolve from the installed environment |
+| `poetry.lock` | exact versions, authoritative |
+| `uv.lock` | exact versions, workspace root skipped |
+| `Pipfile.lock` | `default` and `develop`, exact versions |
+| `--installed` | every distribution visible to the running interpreter |
+
+Unpinned and range versions resolve from the interpreter running VulnScout, and every
+report labels them `resolved_from: installed environment`. Activate the target project's
+virtual environment first, or the resolution describes the wrong environment. Lockfiles
+are preferred when you have one: nothing is re-solved. Dependencies that cannot be checked
+(git, path, url, unpinned Pipfile entries, local uv packages) are printed as
+`Not checked: ...` on stderr rather than dropped silently.
+
+```bash
+vulnscout scan -r pyproject.toml
+vulnscout scan -r poetry.lock
+vulnscout scan --installed
+```
+
 ## CLI
 
 ```bash
 vulnscout sync -r requirements.txt --kev      # refresh OSV advisories and the KEV list
+vulnscout sync -r pyproject.toml --kev        # any supported input works here too
 vulnscout scan -r requirements.txt            # ranked action list with sources
+vulnscout scan -r pyproject.toml              # same, from project metadata
+vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
 vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
@@ -128,6 +157,8 @@ model next to the app.
 ## Limits
 
 - Version 1 covers Python packages only.
+- Ranges and bare names are resolved from the environment running VulnScout, not by a
+  dependency solver. Use a lockfile when you need authoritative versions.
 - "No match" means no published vulnerability as of the last data update. It does not mean
   the software is safe.
 - VulnScout supports a security review; it does not replace one.

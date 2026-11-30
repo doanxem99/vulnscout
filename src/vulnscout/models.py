@@ -12,6 +12,7 @@ class Package:
     raw_line: str
     extras: tuple[str, ...] = ()
     markers: str | None = None
+    resolved_from: str | None = None
 
 
 @dataclass(frozen=True)

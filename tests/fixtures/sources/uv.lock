@@ -1,0 +1,17 @@
+version = 1
+requires-python = ">=3.12"
+
+[[package]]
+name = "demo-app"
+version = "0.1.0"
+source = { editable = "." }
+
+[[package]]
+name = "requests"
+version = "2.25.0"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "pyspark"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }

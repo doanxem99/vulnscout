@@ -1,0 +1,14 @@
+{
+  "_meta": {
+    "hash": { "sha256": "fixture" },
+    "pipfile-spec": 6,
+    "requires": { "python_version": "3.12" }
+  },
+  "default": {
+    "requests": { "version": "==2.25.0", "hashes": [] },
+    "urllib3": { "version": "==1.26.4", "hashes": [] }
+  },
+  "develop": {
+    "pytest": { "version": "==9.2.0", "hashes": [] }
+  }
+}

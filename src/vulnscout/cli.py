@@ -17,13 +17,22 @@ from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
 from vulnscout.osv_store import OSVStore
-from vulnscout.parsing import RequirementParseError, parse_requirements
+from vulnscout.parsing import RequirementParseError
 from vulnscout.pipeline import (
     LIMITS_NOTICE,
+    ask_packages,
     explanation_dict,
     finding_dict,
-    scan_text,
+    scan_packages,
 )
+
+from vulnscout.sources import (
+    LoadedSource,
+    SourceError,
+    load_dependencies,
+    scan_installed,
+)
+
 
 def _online_notice(settings: Settings) -> str:
     return (
@@ -44,12 +53,29 @@ def _store(settings: Settings) -> OSVStore:
     return store
 
 
+def _source_from_args(args: argparse.Namespace) -> LoadedSource:
+    if getattr(args, "installed", False):
+        return LoadedSource(scan_installed(), "installed")
+    if not getattr(args, "requirements", None):
+        raise SourceError(
+            "pass -r <dependency file> or --installed to choose what to scan"
+        )
+    return load_dependencies(Path(args.requirements))
+
+
+def _warn_skipped(source: LoadedSource) -> None:
+    for item in source.skipped:
+        print(f"Not checked: {item}", file=sys.stderr)
+
+
 def _cmd_sync(args: argparse.Namespace) -> int:
     settings = _settings(args.db)
     store = _store(settings)
     total = 0
-    if args.requirements:
-        packages = parse_requirements(Path(args.requirements))
+    if args.requirements or getattr(args, "installed", False):
+        source = _source_from_args(args)
+        _warn_skipped(source)
+        packages = source.packages
         total = store.sync_packages(packages)
         print(f"Synced {total} advisories for {len(packages)} packages into {settings.db_path}")
     if args.kev:
@@ -57,8 +83,11 @@ def _cmd_sync(args: argparse.Namespace) -> int:
         print(f"Synced {count} CISA KEV entries into {settings.db_path}")
         if store.last_kev_source:
             print(f"KEV source: {store.last_kev_source}")
-    if not args.requirements and not args.kev:
-        print("Nothing to do: pass -r requirements.txt and/or --kev", file=sys.stderr)
+    if not args.requirements and not args.kev and not getattr(args, "installed", False):
+        print(
+            "Nothing to do: pass -r <dependency file> and/or --kev, or --installed",
+            file=sys.stderr,
+        )
         return 2
     return 0
 
@@ -68,18 +97,22 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     store = _store(settings)
     if args.compression is not None:
         settings = replace(settings, compression_level=args.compression)
-    result = scan_text(
-        Path(args.requirements).read_text(encoding="utf-8"),
+    source = _source_from_args(args)
+    _warn_skipped(source)
+    result = scan_packages(
+        source.packages,
         store,
         client=None if args.no_llm else LLMClient(settings),
         cache=None if args.no_llm else ResponseCache(settings.db_path),
         compression_level=settings.compression_level,
         explain=not args.no_llm,
-        base_dir=Path(args.requirements).resolve().parent,
     )
     if args.json:
         payload = {
-            "packages": [{"name": p.name, "version": p.version} for p in result.packages],
+            "packages": [
+                {"name": p.name, "version": p.version, "resolved_from": p.resolved_from}
+                for p in result.packages
+            ],
             "no_match": result.no_match,
             "findings": [
                 finding_dict(
@@ -108,6 +141,8 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             f"{finding.rank:02d}  {finding.package.name} {finding.package.version}  "
             f"{finding.advisory.id}  [{' / '.join(stamps)}]"
         )
+        if finding.package.resolved_from:
+            print(f"    Version source: {finding.package.resolved_from}")
         print(f"    {finding.advisory.summary}")
         print(f"    Why: {'; '.join(finding.reasons)}")
         if result.explanations:
@@ -129,7 +164,14 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         print(f"    Source: {source}")
         print()
     if result.no_match:
-        print(f"No published advisory matched: {', '.join(result.no_match)}")
+        seen = set()
+        details = []
+        for package in result.packages:
+            if package.name in result.no_match and package.name not in seen:
+                seen.add(package.name)
+                suffix = f" [{package.resolved_from}]" if package.resolved_from else ""
+                details.append(f"{package.name} {package.version}{suffix}")
+        print(f"No published advisory matched: {', '.join(details)}")
         print("No match is not proof of safety.")
         print()
     print(f"Limits: {LIMITS_NOTICE}")
@@ -137,17 +179,16 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 
 
 def _cmd_ask(args: argparse.Namespace) -> int:
-    from vulnscout.pipeline import ask_text
-
     settings = _settings(args.db)
     store = _store(settings)
-    answer = ask_text(
+    source = _source_from_args(args)
+    _warn_skipped(source)
+    answer = ask_packages(
         args.question,
-        Path(args.requirements).read_text(encoding="utf-8"),
+        source.packages,
         store,
         LLMClient(settings),
         cache=ResponseCache(settings.db_path),
-        base_dir=Path(args.requirements).resolve().parent,
     )
     if args.json:
         print(
@@ -267,13 +308,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sync = sub.add_parser("sync", help="Download OSV advisories and the CISA KEV list.")
-    sync.add_argument("-r", "--requirements", help="requirements.txt to sync packages for")
+    sync.add_argument(
+        "-r",
+        "--requirements",
+        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+    )
+    sync.add_argument(
+        "--installed", action="store_true", help="sync packages installed in this environment"
+    )
     sync.add_argument("--kev", action="store_true", help="also download the CISA KEV list")
     sync.add_argument("--db", help="SQLite database path")
     sync.set_defaults(func=_cmd_sync)
 
-    scan = sub.add_parser("scan", help="Scan a requirements file and rank findings.")
-    scan.add_argument("-r", "--requirements", required=True)
+    scan = sub.add_parser("scan", help="Scan a dependency source and rank findings.")
+    scan.add_argument(
+        "-r",
+        "--requirements",
+        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+    )
+    scan.add_argument(
+        "--installed", action="store_true", help="scan packages installed in this environment"
+    )
     scan.add_argument("--db", help="SQLite database path")
     scan.add_argument("--json", action="store_true", help="print JSON")
     scan.add_argument("--no-llm", action="store_true", help="skip explanations")
@@ -281,7 +336,14 @@ def build_parser() -> argparse.ArgumentParser:
     scan.set_defaults(func=_cmd_scan)
 
     ask = sub.add_parser("ask", help="Ask a follow-up question about scan findings.")
-    ask.add_argument("-r", "--requirements", required=True)
+    ask.add_argument(
+        "-r",
+        "--requirements",
+        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+    )
+    ask.add_argument(
+        "--installed", action="store_true", help="ask about packages installed in this environment"
+    )
     ask.add_argument("-q", "--question", required=True)
     ask.add_argument("--db", help="SQLite database path")
     ask.add_argument("--json", action="store_true")
@@ -318,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except RequirementParseError as exc:
         print(f"Requirement error: {exc}", file=sys.stderr)
+        return 1
+    except SourceError as exc:
+        print(f"Source error: {exc}", file=sys.stderr)
         return 1
     except LLMError as exc:
         print(f"Model error: {exc}", file=sys.stderr)

@@ -1,0 +1,12 @@
+[tool.poetry]
+name = "demo-poetry"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.12"
+requests = "^2.31"
+pyyaml = "5.3.1"
+local-lib = { path = "../local-lib" }
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.0"
