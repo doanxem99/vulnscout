@@ -1,0 +1,8 @@
+[project]
+name = "demo-app"
+version = "0.1.0"
+dependencies = [
+    "requests==2.25.0",
+    "anyio>=4",
+    "pyspark[extra]==2.4.0; python_version >= '3.8'",
+]

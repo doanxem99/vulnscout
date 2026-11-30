@@ -37,7 +37,7 @@ def _resolve_version(spec: Requirement, where: str) -> str:
     return version
 
 
-def _parse_line(line: str, where: str) -> Package:
+def _parse_line(line: str, where: str, allow_unpinned: bool = False) -> Package:
     stripped = line.strip()
     try:
         req = Requirement(stripped)
@@ -46,6 +46,19 @@ def _parse_line(line: str, where: str) -> Package:
     if req.url:
         raise RequirementParseError(
             f"{where}: URL and VCS requirements cannot be version-checked: '{stripped}'"
+        )
+    if not list(req.specifier):
+        if not allow_unpinned:
+            raise RequirementParseError(
+                f"{where}: '{stripped}' has no version; pin it or scan the installed "
+                "environment with --installed"
+            )
+        return Package(
+            name=canonicalize_name(req.name),
+            version="",
+            raw_line=stripped,
+            extras=tuple(sorted(req.extras)),
+            markers=str(req.marker) if req.marker else None,
         )
     version = _resolve_version(req, where)
     return Package(
@@ -62,6 +75,7 @@ def _read_includes(
     base_dir: Path,
     stack: tuple[Path, ...],
     allow_includes: bool = True,
+    allow_unpinned: bool = False,
 ) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     visited: list[str] = []
@@ -89,27 +103,37 @@ def _read_includes(
                 target.parent,
                 (*stack, target),
                 allow_includes,
+                allow_unpinned,
             )
             packages.extend(sub_packages)
             visited.append(str(target))
             visited.extend(sub_notes)
             continue
-        packages.append(_parse_line(line, where))
+        packages.append(_parse_line(line, where, allow_unpinned))
     return packages, visited
 
 
 def parse_requirements_text(
-    content: str, base_dir: Path | None = None, allow_includes: bool = True
+    content: str,
+    base_dir: Path | None = None,
+    allow_includes: bool = True,
+    allow_unpinned: bool = False,
 ) -> list[Package]:
     root = (base_dir or Path.cwd()).resolve()
-    return _read_includes(content, root, (), allow_includes)[0]
+    return _read_includes(content, root, (), allow_includes, allow_unpinned)[0]
 
 
-def parse_requirements(path: Path, allow_includes: bool = True) -> list[Package]:
+def parse_requirements(
+    path: Path, allow_includes: bool = True, allow_unpinned: bool = False
+) -> list[Package]:
     resolved = path.resolve()
     if not resolved.is_file():
         raise RequirementParseError(f"requirements file not found: {resolved}")
     packages, _ = _read_includes(
-        resolved.read_text(encoding="utf-8"), resolved.parent, (resolved,), allow_includes
+        resolved.read_text(encoding="utf-8"),
+        resolved.parent,
+        (resolved,),
+        allow_includes,
+        allow_unpinned,
     )
     return packages

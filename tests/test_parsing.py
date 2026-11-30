@@ -39,6 +39,15 @@ def test_parse_fails_loudly_on_unsupported_specs(bad_line: str):
         parse_requirements_text(bad_line)
 
 
+def test_parse_allows_unpinned_only_when_asked():
+    packages = parse_requirements_text("flask", allow_unpinned=True)
+    assert [(p.name, p.version) for p in packages] == [("flask", "")]
+    with pytest.raises(RequirementParseError, match="no version"):
+        parse_requirements_text("flask")
+    with pytest.raises(RequirementParseError):
+        parse_requirements_text("flask<4", allow_unpinned=True)
+
+
 def test_parse_detects_circular_includes(tmp_path: Path):
     (tmp_path / "a.txt").write_text("-r b.txt\n", encoding="utf-8")
     (tmp_path / "b.txt").write_text("-r a.txt\n", encoding="utf-8")

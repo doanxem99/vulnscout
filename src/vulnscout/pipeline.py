@@ -40,7 +40,24 @@ def scan_text(
     base_dir: Path | None = None,
     allow_includes: bool = True,
 ) -> ScanResult:
-    packages = parse_requirements_text(requirements_text, base_dir, allow_includes)
+    return scan_packages(
+        parse_requirements_text(requirements_text, base_dir, allow_includes),
+        store,
+        client=client,
+        cache=cache,
+        compression_level=compression_level,
+        explain=explain,
+    )
+
+
+def scan_packages(
+    packages: list[Package],
+    store: OSVStore,
+    client: LLMClient | None = None,
+    cache: ResponseCache | None = None,
+    compression_level: int = 0,
+    explain: bool = True,
+) -> ScanResult:
     findings = rank_findings(match_packages(packages, store))
     explanations: list[Explanation] = []
     if explain and client is not None:
@@ -66,7 +83,22 @@ def ask_text(
     base_dir: Path | None = None,
     allow_includes: bool = True,
 ) -> Answer:
-    packages = parse_requirements_text(requirements_text, base_dir, allow_includes)
+    return ask_packages(
+        question,
+        parse_requirements_text(requirements_text, base_dir, allow_includes),
+        store,
+        client,
+        cache=cache,
+    )
+
+
+def ask_packages(
+    question: str,
+    packages: list[Package],
+    store: OSVStore,
+    client: LLMClient,
+    cache: ResponseCache | None = None,
+) -> Answer:
     findings = rank_findings(match_packages(packages, store))
     return answer_question(question, findings, client, cache=cache)
 
@@ -100,6 +132,7 @@ def finding_dict(finding: Finding, explanation: Explanation | None = None) -> di
         "rank": finding.rank,
         "package": finding.package.name,
         "version": finding.package.version,
+        "resolved_from": finding.package.resolved_from,
         "in_kev": finding.in_kev,
         "reasons": list(finding.reasons),
         "advisory": advisory_dict(finding.advisory),

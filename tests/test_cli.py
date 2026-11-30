@@ -49,12 +49,39 @@ def test_cli_scan_human_output_shows_sources(tmp_path: Path, capsys):
     assert "Limits:" in out
 
 
-def test_cli_rejects_unpinned_requirements(tmp_path: Path, capsys):
+def test_cli_reports_unresolved_unpinned_requirements(tmp_path: Path, capsys):
     db = _db(tmp_path)
     req = tmp_path / "requirements.txt"
     req.write_text("flask\n", encoding="utf-8")
     assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 1
-    assert "Requirement error" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Source error" in err
+    assert "flask" in err
+
+
+def test_cli_scan_accepts_pyproject_and_reports_provenance(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    project = Path(__file__).parent / "fixtures" / "sources" / "pyproject-pep621.toml"
+    assert main(["scan", "-r", str(project), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    by_name = {p["name"]: p for p in payload["packages"]}
+    assert by_name["requests"]["version"] == "2.25.0"
+    assert by_name["requests"]["resolved_from"] is None
+    assert by_name["anyio"]["resolved_from"] == "installed environment"
+
+
+def test_cli_scan_installed_environment(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    assert main(["scan", "--installed", "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["packages"]
+    assert any(p["resolved_from"] == "installed environment" for p in payload["packages"])
+    assert any(p["name"] == "fastapi" for p in payload["packages"])
+
+
+def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
+    assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 1
+    assert "Source error" in capsys.readouterr().err
 
 
 def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
