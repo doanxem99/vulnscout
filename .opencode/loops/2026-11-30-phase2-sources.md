@@ -12,5 +12,7 @@ Log:
 - [2] act: sources.py (pyproject PEP 621 + Poetry, poetry.lock, uv.lock, Pipfile.lock, installed env) + fixtures + tests | observe: 9 passed | check: green
 - [3] act: pipeline scan_packages/ask_packages, CLI -r any source + --installed + provenance, API payload | observe: 109 passed | check: green
 - [4] act: README inputs table and limits; live smoke | observe: sync pyproject 21 advisories/3 packages, scan 11 findings; --installed 27 packages all labelled | check: green
-Stop reason:
+- [5] act: malformed TOML/JSON now raise SourceError; non-dict sections/entries skipped; version bumped 0.2.0 | observe: 110 passed | check: green
+- [6] act: independent review (kimi-k3.1-pro): 11 findings, 0 P0, 4 P1. Fixed P1s (dedupe per name+version, skipped reporting for Poetry git/path/list, Pipfile unpinned, uv local/virtual) and P2s (marker evaluation, === arbitrary equality, locked-version validation, strict pyproject.toml detection, no-match output shows version and provenance, malformed lock files) | observe: 120 passed | check: green
+Stop reason: build loop complete; review findings folded
 Degraded: none

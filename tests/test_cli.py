@@ -61,7 +61,7 @@ def test_cli_reports_unresolved_unpinned_requirements(tmp_path: Path, capsys):
 
 def test_cli_scan_accepts_pyproject_and_reports_provenance(tmp_path: Path, capsys):
     db = _db(tmp_path)
-    project = Path(__file__).parent / "fixtures" / "sources" / "pyproject-pep621.toml"
+    project = Path(__file__).parent / "fixtures" / "sources" / "pep621" / "pyproject.toml"
     assert main(["scan", "-r", str(project), "--db", str(db), "--no-llm", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     by_name = {p["name"]: p for p in payload["packages"]}
@@ -75,8 +75,31 @@ def test_cli_scan_installed_environment(tmp_path: Path, capsys):
     assert main(["scan", "--installed", "--db", str(db), "--no-llm", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["packages"]
-    assert any(p["resolved_from"] == "installed environment" for p in payload["packages"])
+    assert all(p["resolved_from"] == "installed environment" for p in payload["packages"])
     assert any(p["name"] == "fastapi" for p in payload["packages"])
+
+
+def test_cli_reports_skipped_entries(tmp_path: Path, monkeypatch, capsys):
+    from vulnscout import cli
+    from vulnscout.models import Package
+    from vulnscout.sources import LoadedSource
+
+    monkeypatch.setattr(
+        cli,
+        "load_dependencies",
+        lambda path: LoadedSource(
+            [Package("requests", "2.25.0", "requests==2.25.0")],
+            "pyproject",
+            path,
+            ("local-lib (git dependency)",),
+        ),
+    )
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 0
+    err = capsys.readouterr().err
+    assert "Not checked: local-lib (git dependency)" in err
 
 
 def test_cli_scan_needs_a_source(tmp_path: Path, capsys):

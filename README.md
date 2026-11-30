@@ -88,7 +88,9 @@ falls back to CISA's official GitHub mirror and prints the source it used.
 Unpinned and range versions resolve from the interpreter running VulnScout, and every
 report labels them `resolved_from: installed environment`. Activate the target project's
 virtual environment first, or the resolution describes the wrong environment. Lockfiles
-are preferred when you have one: nothing is re-solved.
+are preferred when you have one: nothing is re-solved. Dependencies that cannot be checked
+(git, path, url, unpinned Pipfile entries, local uv packages) are printed as
+`Not checked: ...` on stderr rather than dropped silently.
 
 ```bash
 vulnscout scan -r pyproject.toml

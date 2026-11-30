@@ -16,7 +16,6 @@ from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
-from vulnscout.models import Package
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError
 from vulnscout.pipeline import (
@@ -27,7 +26,12 @@ from vulnscout.pipeline import (
     scan_packages,
 )
 
-from vulnscout.sources import SourceError, load_dependencies, scan_installed
+from vulnscout.sources import (
+    LoadedSource,
+    SourceError,
+    load_dependencies,
+    scan_installed,
+)
 
 
 def _online_notice(settings: Settings) -> str:
@@ -49,14 +53,19 @@ def _store(settings: Settings) -> OSVStore:
     return store
 
 
-def _packages_from_args(args: argparse.Namespace) -> list[Package]:
+def _source_from_args(args: argparse.Namespace) -> LoadedSource:
     if getattr(args, "installed", False):
-        return scan_installed()
+        return LoadedSource(scan_installed(), "installed")
     if not getattr(args, "requirements", None):
         raise SourceError(
             "pass -r <dependency file> or --installed to choose what to scan"
         )
-    return load_dependencies(Path(args.requirements)).packages
+    return load_dependencies(Path(args.requirements))
+
+
+def _warn_skipped(source: LoadedSource) -> None:
+    for item in source.skipped:
+        print(f"Not checked: {item}", file=sys.stderr)
 
 
 def _cmd_sync(args: argparse.Namespace) -> int:
@@ -64,7 +73,9 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     store = _store(settings)
     total = 0
     if args.requirements or getattr(args, "installed", False):
-        packages = _packages_from_args(args)
+        source = _source_from_args(args)
+        _warn_skipped(source)
+        packages = source.packages
         total = store.sync_packages(packages)
         print(f"Synced {total} advisories for {len(packages)} packages into {settings.db_path}")
     if args.kev:
@@ -86,8 +97,10 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     store = _store(settings)
     if args.compression is not None:
         settings = replace(settings, compression_level=args.compression)
+    source = _source_from_args(args)
+    _warn_skipped(source)
     result = scan_packages(
-        _packages_from_args(args),
+        source.packages,
         store,
         client=None if args.no_llm else LLMClient(settings),
         cache=None if args.no_llm else ResponseCache(settings.db_path),
@@ -151,7 +164,14 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         print(f"    Source: {source}")
         print()
     if result.no_match:
-        print(f"No published advisory matched: {', '.join(result.no_match)}")
+        seen = set()
+        details = []
+        for package in result.packages:
+            if package.name in result.no_match and package.name not in seen:
+                seen.add(package.name)
+                suffix = f" [{package.resolved_from}]" if package.resolved_from else ""
+                details.append(f"{package.name} {package.version}{suffix}")
+        print(f"No published advisory matched: {', '.join(details)}")
         print("No match is not proof of safety.")
         print()
     print(f"Limits: {LIMITS_NOTICE}")
@@ -161,9 +181,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 def _cmd_ask(args: argparse.Namespace) -> int:
     settings = _settings(args.db)
     store = _store(settings)
+    source = _source_from_args(args)
+    _warn_skipped(source)
     answer = ask_packages(
         args.question,
-        _packages_from_args(args),
+        source.packages,
         store,
         LLMClient(settings),
         cache=ResponseCache(settings.db_path),
