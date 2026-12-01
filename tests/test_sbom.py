@@ -78,6 +78,24 @@ def test_cyclonedx_without_findings_is_still_valid():
     assert document["vulnerabilities"] == []
 
 
+def test_purl_encodes_versions_that_contain_reserved_characters():
+    package = Package("weird.pkg", "1.0+local", "weird.pkg==1.0+local")
+    document = cyclonedx_json(ScanResult([package], [], [], []), "0.3.0")
+    assert document["components"][0]["purl"] == "pkg:pypi/weird.pkg@1.0%2Blocal"
+    assert document["components"][0]["bom-ref"] == "pkg:pypi/weird.pkg@1.0%2Blocal"
+
+
+def test_spdx_ids_stay_unique_when_slugs_collide():
+    packages = [
+        Package("pkg", "1!0", "pkg==1!0"),
+        Package("pkg", "1-0", "pkg==1-0"),
+    ]
+    text = spdx_text(ScanResult(packages, [], [], []), "0.3.0")
+    ids = [line.split(": ", 1)[1] for line in text.splitlines() if line.startswith("SPDXID: SPDXRef-Package")]
+    assert len(ids) == 2
+    assert len(set(ids)) == 2
+
+
 def test_spdx_document_headers_and_packages():
     text = spdx_text(_result(), "0.3.0")
     assert "SPDXVersion: SPDX-2.3" in text

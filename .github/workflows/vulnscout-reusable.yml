@@ -23,6 +23,10 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-24.04
+    env:
+      REQUIREMENTS_PATH: ${{ inputs.requirements-path }}
+      FAIL_ON: ${{ inputs.fail-on }}
+      VULNSCOUT_SOURCE: ${{ inputs.vulnscout-source }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -30,17 +34,17 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install VulnScout
-        run: pip install "${{ inputs.vulnscout-source }}"
+        run: pip install "$VULNSCOUT_SOURCE"
       - name: Sync OSV advisories and CISA KEV
-        run: vulnscout sync -r "${{ inputs.requirements-path }}" --kev
+        run: vulnscout sync -r "$REQUIREMENTS_PATH" --kev
       - name: Scan
         id: scan
         continue-on-error: true
         run: |
           set +e
           vulnscout scan \
-            -r "${{ inputs.requirements-path }}" \
-            --fail-on "${{ inputs.fail-on }}" \
+            -r "$REQUIREMENTS_PATH" \
+            --fail-on "$FAIL_ON" \
             --sbom vulnscout-sbom.cdx.json \
             --spdx vulnscout-sbom.spdx \
             --json > vulnscout-report.json
@@ -63,6 +67,7 @@ jobs:
           import os
           import pathlib
 
+          fail_on = os.environ.get("FAIL_ON", "high")
           report_path = pathlib.Path("vulnscout-report.json")
           summary = ["## VulnScout", ""]
           if report_path.exists() and report_path.stat().st_size:
@@ -71,7 +76,7 @@ jobs:
               exploited = [f for f in findings if f.get("in_kev")]
               summary.append(
                   f"{len(findings)} findings, {len(exploited)} known exploited, "
-                  f"gate `${{ inputs.fail-on }}`."
+                  f"gate `{fail_on}`."
               )
               summary.append("")
               summary.append("| Rank | Package | Advisory | Severity | Exploited | Fix |")
@@ -100,11 +105,12 @@ jobs:
           PY
       - name: Comment on the pull request
         if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh pr comment "${{ github.event.pull_request.number }}" \
-            --body-file vulnscout-summary.md
+          gh pr comment "$PR_NUMBER" --body-file vulnscout-summary.md
       - name: Enforce the gate
         if: steps.scan.outputs.status != '0'
         run: |

@@ -42,4 +42,5 @@ Exit codes: `0` pass, `1` gate tripped, `2` usage/config/source/network error.
 
 ## Deviations
 
-- (none yet)
+- Review round: gate status survives a closed stdout (`args.gate_status`), workflow passes all inputs through environment variables, fork-PR comments are non-blocking, configuration and SQLite failures map to exit `2`, SBOM write failures map to exit `2`, purls percent-encode reserved characters, the CVSS `method` field is omitted rather than claiming v3 for v3.1 vectors, SPDX namespaces include a UUID and SPDXIDs include a digest.
+- 140 tests pass after the fixes.

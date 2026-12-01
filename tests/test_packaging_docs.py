@@ -38,6 +38,8 @@ def test_reusable_workflow_and_ci_docs_exist():
         "--sbom",
         "upload-artifact",
         "gh pr comment",
+        "REQUIREMENTS_PATH",
+        "continue-on-error: true",
     ):
         assert token in workflow
     assert "vulnscout-sbom.cdx.json" in docs

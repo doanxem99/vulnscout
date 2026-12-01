@@ -152,6 +152,55 @@ def test_cli_gate_kev_matches_only_exploited(tmp_path: Path):
     assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"]) == 1
 
 
+def test_cli_broken_pipe_keeps_the_gate_result(tmp_path: Path, monkeypatch):
+    import sys
+
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+
+    class ClosedPipe:
+        def write(self, *_args):
+            raise BrokenPipeError
+
+        def flush(self):
+            pass
+
+    monkeypatch.setattr(sys, "stdout", ClosedPipe())
+    assert (
+        main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"]) == 1
+    )
+
+
+def test_cli_configuration_error_exits_2(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("VULNSCOUT_COMPRESSION", "9")
+    assert main(["mode"]) == 2
+    assert "Configuration error" in capsys.readouterr().err
+
+
+def test_cli_database_error_exits_2(tmp_path: Path, monkeypatch, capsys):
+    import sqlite3
+
+    from vulnscout import cli
+
+    def broken(self):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(cli.OSVStore, "init_db", broken)
+    assert main(["scan", "--installed", "--db", str(tmp_path / "db.sqlite")]) == 2
+    assert "Database error" in capsys.readouterr().err
+
+
+def test_cli_unwritable_sbom_exits_2(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    missing = tmp_path / "missing-dir" / "bom.json"
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--sbom", str(missing)]) == 2
+    assert "Cannot write SBOM" in capsys.readouterr().err
+
+
 def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
     assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 2
     assert "Source error" in capsys.readouterr().err

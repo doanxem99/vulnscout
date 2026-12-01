@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from vulnscout.models import Package
 from vulnscout.pipeline import ScanResult
@@ -20,7 +22,9 @@ _SEVERITY = {
 
 
 def _purl(package: Package) -> str:
-    return f"pkg:pypi/{package.name}@{package.version}"
+    name = quote(package.name, safe=".-_")
+    version = quote(package.version, safe=".-_")
+    return f"pkg:pypi/{name}@{version}"
 
 
 def _unique_packages(result: ScanResult) -> list[Package]:
@@ -49,10 +53,12 @@ def cyclonedx_json(result: ScanResult, tool_version: str) -> dict:
     vulnerabilities = []
     for finding in result.findings:
         advisory = finding.advisory
-        rating = {"source": {"name": "OSV"}, "severity": _SEVERITY.get(advisory.severity, "unknown")}
+        rating = {
+            "source": {"name": "OSV"},
+            "severity": _SEVERITY.get(advisory.severity, "unknown"),
+        }
         if advisory.cvss_score is not None:
             rating["score"] = advisory.cvss_score
-            rating["method"] = "CVSSv3"
         entry = {
             "id": advisory.id,
             "source": {
@@ -93,13 +99,16 @@ def cyclonedx_json(result: ScanResult, tool_version: str) -> dict:
 
 def _spdx_id(package: Package) -> str:
     slug = re.sub(r"[^A-Za-z0-9.-]", "-", f"{package.name}-{package.version}")
-    return f"SPDXRef-Package-{slug}"
+    digest = hashlib.sha1(
+        f"{package.name}@{package.version}".encode("utf-8")
+    ).hexdigest()[:8]
+    return f"SPDXRef-Package-{slug}-{digest}"
 
 
 def _namespace(packages: list[Package]) -> str:
     material = "\n".join(f"{package.name}@{package.version}" for package in packages)
     digest = hashlib.sha256(material.encode("utf-8")).hexdigest()[:32]
-    return f"https://vulnscout.local/spdx/{digest}"
+    return f"https://vulnscout.local/spdx/{digest}-{uuid.uuid4().hex[:12]}"
 
 
 def spdx_text(result: ScanResult, tool_version: str) -> str:

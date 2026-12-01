@@ -14,5 +14,6 @@ Log:
 - [3] act: scan --fail-on/--sbom/--spdx, gate summary on stderr, errors now exit 2, CLI tests | observe: 26 passed in gate+cli | check: green
 - [4] act: reusable workflow, docs/ci.md, packaging assertions, version 0.3.0 | observe: 134 passed | check: green
 - [5] act: manual exit-code matrix and SBOM inspection | observe: high=1, clean=0, requests_kev=0, example_kev=1; CycloneDX 5 components/28 vulns; SPDX 5 packages | check: green
-Stop reason:
+- [6] act: review (kimi-k3.1-pro): 10 findings, 0 P0, 2 P1. Fixed P1s (gate survives closed pipe; workflow inputs via env, no shell injection) and P2s (config/sqlite/SBOM-write errors exit 2, purl encoding, CVSS method omitted, unique SPDX namespaces and IDs, non-blocking PR comment) | observe: 140 passed; YAML parses; gate matrix unchanged | check: green
+Stop reason: build loop complete; review folded
 Degraded: none

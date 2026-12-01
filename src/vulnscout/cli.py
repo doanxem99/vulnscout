@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sqlite3
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -111,12 +112,21 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         explain=not args.no_llm,
     )
     if args.sbom:
-        Path(args.sbom).write_text(
-            json.dumps(cyclonedx_json(result, __version__), indent=2) + "\n", encoding="utf-8"
-        )
+        try:
+            Path(args.sbom).write_text(
+                json.dumps(cyclonedx_json(result, __version__), indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"Cannot write SBOM to {args.sbom}: {exc}", file=sys.stderr)
+            return 2
         print(f"CycloneDX SBOM written to {args.sbom}", file=sys.stderr)
     if args.spdx:
-        Path(args.spdx).write_text(spdx_text(result, __version__), encoding="utf-8")
+        try:
+            Path(args.spdx).write_text(spdx_text(result, __version__), encoding="utf-8")
+        except OSError as exc:
+            print(f"Cannot write SBOM to {args.spdx}: {exc}", file=sys.stderr)
+            return 2
         print(f"SPDX SBOM written to {args.spdx}", file=sys.stderr)
 
     gate_status = 0
@@ -128,6 +138,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             gate_status = 1
+    args.gate_status = gate_status
 
     if args.json:
         payload = {
@@ -419,6 +430,12 @@ def main(argv: list[str] | None = None) -> int:
     except OnlineOptInRequiredError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    except ValueError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    except sqlite3.Error as exc:
+        print(f"Database error: {exc}", file=sys.stderr)
+        return 2
     except FileNotFoundError as exc:
         print(f"File not found: {exc}", file=sys.stderr)
         return 2
@@ -433,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
                 closer()
             except OSError:
                 pass
-        return 0
+        return getattr(args, "gate_status", 0)
 
 
 if __name__ == "__main__":
