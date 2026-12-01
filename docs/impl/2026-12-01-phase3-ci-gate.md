@@ -44,3 +44,9 @@ Exit codes: `0` pass, `1` gate tripped, `2` usage/config/source/network error.
 
 - Review round: gate status survives a closed stdout (`args.gate_status`), workflow passes all inputs through environment variables, fork-PR comments are non-blocking, configuration and SQLite failures map to exit `2`, SBOM write failures map to exit `2`, purls percent-encode reserved characters, the CVSS `method` field is omitted rather than claiming v3 for v3.1 vectors, SPDX namespaces include a UUID and SPDXIDs include a digest.
 - 140 tests pass after the fixes.
+
+## Final state
+
+Shipped on `main` through PR #3; tag `v0.3.0`; `main` and tag CI both green. Manual matrix on a synced database: `--fail-on high` exits 1 with 12 findings, `--fail-on kev` exits 1 on the example and 0 on a requests-only pin, `--fail-on any` on a clean pin exits 0. SBOM output: CycloneDX 1.5, 5 components, 28 vulnerabilities; SPDX 2.3, 5 packages.
+
+Deferred: the reusable workflow has never executed inside Actions (only parsed and asserted in tests); its first real call happens when a consumer references it. SARIF stays out of scope because OSV findings have no source location.
