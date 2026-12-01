@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sqlite3
 import sys
 from dataclasses import replace
 from pathlib import Path
 
 import httpx
 
+from vulnscout import __version__
 from vulnscout.api import create_app
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
@@ -19,13 +21,15 @@ from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError
 from vulnscout.pipeline import (
+    GATE_LEVELS,
     LIMITS_NOTICE,
     ask_packages,
     explanation_dict,
     finding_dict,
+    gate_failures,
     scan_packages,
 )
-
+from vulnscout.sbom import cyclonedx_json, spdx_text
 from vulnscout.sources import (
     LoadedSource,
     SourceError,
@@ -107,6 +111,35 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         compression_level=settings.compression_level,
         explain=not args.no_llm,
     )
+    if args.sbom:
+        try:
+            Path(args.sbom).write_text(
+                json.dumps(cyclonedx_json(result, __version__), indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"Cannot write SBOM to {args.sbom}: {exc}", file=sys.stderr)
+            return 2
+        print(f"CycloneDX SBOM written to {args.sbom}", file=sys.stderr)
+    if args.spdx:
+        try:
+            Path(args.spdx).write_text(spdx_text(result, __version__), encoding="utf-8")
+        except OSError as exc:
+            print(f"Cannot write SBOM to {args.spdx}: {exc}", file=sys.stderr)
+            return 2
+        print(f"SPDX SBOM written to {args.spdx}", file=sys.stderr)
+
+    gate_status = 0
+    if args.fail_on:
+        failures = gate_failures(result.findings, args.fail_on)
+        if failures:
+            print(
+                f"Gate: {len(failures)} finding(s) at or above '{args.fail_on}'",
+                file=sys.stderr,
+            )
+            gate_status = 1
+    args.gate_status = gate_status
+
     if args.json:
         payload = {
             "packages": [
@@ -125,7 +158,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             "limits_notice": LIMITS_NOTICE,
         }
         print(json.dumps(payload, indent=2))
-        return 0
+        return gate_status
 
     exploited = sum(1 for finding in result.findings if finding.in_kev)
     print(
@@ -175,7 +208,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         print("No match is not proof of safety.")
         print()
     print(f"Limits: {LIMITS_NOTICE}")
-    return 0
+    return gate_status
 
 
 def _cmd_ask(args: argparse.Namespace) -> int:
@@ -236,7 +269,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
                 )
         except (OSError, ValueError) as exc:
             print(f"Invalid --cases file: {exc}", file=sys.stderr)
-            return 1
+            return 2
     local_client = LLMClient(replace(settings, mode="local"))
     online_client = (
         LLMClient(replace(settings, mode="online")) if settings.is_online else None
@@ -333,6 +366,13 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--json", action="store_true", help="print JSON")
     scan.add_argument("--no-llm", action="store_true", help="skip explanations")
     scan.add_argument("--compression", type=int, choices=(0, 1, 2), default=None)
+    scan.add_argument(
+        "--fail-on",
+        choices=GATE_LEVELS,
+        help="exit 1 when a finding meets this level (kev, critical, high, medium, any)",
+    )
+    scan.add_argument("--sbom", help="write a CycloneDX 1.5 JSON SBOM to this path")
+    scan.add_argument("--spdx", help="write an SPDX 2.3 tag-value SBOM to this path")
     scan.set_defaults(func=_cmd_scan)
 
     ask = sub.add_parser("ask", help="Ask a follow-up question about scan findings.")
@@ -380,22 +420,28 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except RequirementParseError as exc:
         print(f"Requirement error: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except SourceError as exc:
         print(f"Source error: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except LLMError as exc:
         print(f"Model error: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except OnlineOptInRequiredError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    except ValueError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    except sqlite3.Error as exc:
+        print(f"Database error: {exc}", file=sys.stderr)
+        return 2
     except FileNotFoundError as exc:
         print(f"File not found: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except httpx.HTTPError as exc:
         print(f"Network error while syncing: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except BrokenPipeError:
         # A closed pipe (for example `vulnscout scan | head`) is not an error.
         closer = getattr(sys.stdout, "close", None)
@@ -404,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
                 closer()
             except OSError:
                 pass
-        return 0
+        return getattr(args, "gate_status", 0)
 
 
 if __name__ == "__main__":

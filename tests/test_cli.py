@@ -53,7 +53,7 @@ def test_cli_reports_unresolved_unpinned_requirements(tmp_path: Path, capsys):
     db = _db(tmp_path)
     req = tmp_path / "requirements.txt"
     req.write_text("flask\n", encoding="utf-8")
-    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 1
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 2
     err = capsys.readouterr().err
     assert "Source error" in err
     assert "flask" in err
@@ -102,8 +102,107 @@ def test_cli_reports_skipped_entries(tmp_path: Path, monkeypatch, capsys):
     assert "Not checked: local-lib (git dependency)" in err
 
 
+def test_cli_gate_trips_and_writes_both_sboms(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\npyspark==2.4.0\n", encoding="utf-8")
+    sbom = tmp_path / "bom.cdx.json"
+    spdx = tmp_path / "bom.spdx"
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--json",
+            "--fail-on",
+            "high",
+            "--sbom",
+            str(sbom),
+            "--spdx",
+            str(spdx),
+        ]
+    )
+    assert code == 1
+    captured = capsys.readouterr()
+    assert "Gate: " in captured.err
+    document = json.loads(sbom.read_text(encoding="utf-8"))
+    assert document["bomFormat"] == "CycloneDX"
+    assert {component["name"] for component in document["components"]} == {"requests", "pyspark"}
+    assert document["vulnerabilities"]
+    assert "SPDXVersion: SPDX-2.3" in spdx.read_text(encoding="utf-8")
+
+
+def test_cli_gate_passes_below_threshold(tmp_path: Path):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    code = main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "any"])
+    assert code == 0
+
+
+def test_cli_gate_kev_matches_only_exploited(tmp_path: Path):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"]) == 0
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"]) == 1
+
+
+def test_cli_broken_pipe_keeps_the_gate_result(tmp_path: Path, monkeypatch):
+    import sys
+
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+
+    class ClosedPipe:
+        def write(self, *_args):
+            raise BrokenPipeError
+
+        def flush(self):
+            pass
+
+    monkeypatch.setattr(sys, "stdout", ClosedPipe())
+    assert (
+        main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"]) == 1
+    )
+
+
+def test_cli_configuration_error_exits_2(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("VULNSCOUT_COMPRESSION", "9")
+    assert main(["mode"]) == 2
+    assert "Configuration error" in capsys.readouterr().err
+
+
+def test_cli_database_error_exits_2(tmp_path: Path, monkeypatch, capsys):
+    import sqlite3
+
+    from vulnscout import cli
+
+    def broken(self):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(cli.OSVStore, "init_db", broken)
+    assert main(["scan", "--installed", "--db", str(tmp_path / "db.sqlite")]) == 2
+    assert "Database error" in capsys.readouterr().err
+
+
+def test_cli_unwritable_sbom_exits_2(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    missing = tmp_path / "missing-dir" / "bom.json"
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--sbom", str(missing)]) == 2
+    assert "Cannot write SBOM" in capsys.readouterr().err
+
+
 def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
-    assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 1
+    assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 2
     assert "Source error" in capsys.readouterr().err
 
 
@@ -121,7 +220,7 @@ def test_cli_reports_network_failure_without_traceback(tmp_path: Path, monkeypat
         raise httpx.ConnectError("connection refused")
 
     monkeypatch.setattr(osv_store.OSVStore, "sync_kev", boom)
-    assert main(["sync", "--kev", "--db", str(tmp_path / "net.db")]) == 1
+    assert main(["sync", "--kev", "--db", str(tmp_path / "net.db")]) == 2
     err = capsys.readouterr().err
     assert "Network error" in err
     assert "Traceback" not in err
@@ -148,7 +247,7 @@ def test_cli_survives_a_closed_pipe(tmp_path: Path, monkeypatch):
 def test_cli_bench_rejects_invalid_cases_file(tmp_path: Path, capsys):
     bad = tmp_path / "cases.json"
     bad.write_text('{"package": "requests"}', encoding="utf-8")
-    assert main(["bench", "--db", str(_db(tmp_path)), "--cases", str(bad)]) == 1
+    assert main(["bench", "--db", str(_db(tmp_path)), "--cases", str(bad)]) == 2
     assert "Invalid --cases file" in capsys.readouterr().err
 
 

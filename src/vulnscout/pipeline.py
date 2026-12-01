@@ -21,6 +21,36 @@ LIMITS_NOTICE = (
     "a security review and does not replace one."
 )
 
+GATE_LEVELS = ("kev", "critical", "high", "medium", "any")
+
+_SEVERITY_RANK = {
+    "unknown": 0,
+    "low": 1,
+    "moderate": 2,
+    "medium": 2,
+    "high": 3,
+    "critical": 4,
+}
+_GATE_THRESHOLD = {"medium": 2, "high": 3, "critical": 4}
+
+
+def gate_failures(findings: list[Finding], level: str) -> list[Finding]:
+    """Findings that should fail a CI gate at this level, highest severity first."""
+    if level not in GATE_LEVELS:
+        raise ValueError(f"unknown gate level '{level}'; use one of {list(GATE_LEVELS)}")
+    if level == "any":
+        selected = list(findings)
+    elif level == "kev":
+        selected = [finding for finding in findings if finding.in_kev]
+    else:
+        threshold = _GATE_THRESHOLD[level]
+        selected = [
+            finding
+            for finding in findings
+            if _SEVERITY_RANK.get(finding.advisory.severity, 0) >= threshold
+        ]
+    return sorted(selected, key=lambda finding: finding.rank or 0)
+
 
 @dataclass
 class ScanResult:

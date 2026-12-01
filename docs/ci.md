@@ -1,0 +1,73 @@
+# CI usage
+
+VulnScout as a pipeline gate. Two pieces: a severity gate on `scan`, and SBOM output.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Scan completed and no finding met the gate level |
+| `1` | Scan completed and at least one finding met the gate level |
+| `2` | Usage, configuration, source or network error; the scan did not run |
+
+The gate is off unless `--fail-on` is passed, so an existing script that ignores exit
+codes keeps its behaviour. Errors moved from `1` to `2` in 0.3.0 so a broken scan is never
+mistaken for a failing security gate.
+
+## Local gate
+
+```bash
+vulnscout sync -r requirements.txt --kev
+vulnscout scan -r requirements.txt --fail-on high \
+  --sbom vulnscout-sbom.cdx.json --spdx vulnscout-sbom.spdx
+echo "exit=$?"
+```
+
+Levels: `kev` (only advisories in the CISA KEV list), `critical`, `high`, `medium`,
+`any`. `high` includes critical; `medium` includes high and critical.
+
+SBOM files are written even when the gate fails, so the artifacts are available for the
+failing run. CycloneDX is JSON 1.5; SPDX is tag-value 2.3.
+
+## Reusable workflow
+
+```yaml
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  vulnscout:
+    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.3.0
+    with:
+      requirements-path: requirements.txt
+      fail-on: high
+    permissions:
+      contents: read
+      pull-requests: write
+```
+
+Inputs:
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock |
+| `fail-on` | `high` | Gate level passed to `scan --fail-on` |
+| `vulnscout-source` | `git+https://github.com/doanxem99/vulnscout@main` | How the workflow installs VulnScout; pin a tag for stability |
+
+The workflow checks out the caller's repository, installs VulnScout, syncs OSV and the KEV
+list, scans, uploads `vulnscout-sbom.cdx.json`, `vulnscout-sbom.spdx` and
+`vulnscout-report.json`, writes a job summary, comments on the pull request, then fails the
+job when the gate trips.
+
+Pin `vulnscout-source` to the same tag as the workflow reference. `@main` gets the newest
+code and the newest rules.
+
+## What it does not do
+
+- No SARIF or GitHub code-scanning upload: OSV findings have no source location to point at.
+- No automatic fix, upgrade or PR creation.
+- SBOM contents reflect the OSV snapshot at sync time.

@@ -1,0 +1,118 @@
+import json
+
+from vulnscout.models import Advisory, AffectedRange, Finding, Package
+from vulnscout.pipeline import ScanResult
+from vulnscout.sbom import cyclonedx_json, spdx_text
+
+
+def _result() -> ScanResult:
+    requests = Package("requests", "2.25.0", "requests==2.25.0")
+    anyio = Package(
+        "anyio", "4.16.0", "anyio==4.16.0", resolved_from="installed environment"
+    )
+    critical = Advisory(
+        "GHSA-j8r2-6x86-q33q",
+        "requests",
+        "Proxy-Authorization header leak",
+        "details",
+        ("CVE-2023-32681",),
+        6.1,
+        (AffectedRange("0", "2.31.0"),),
+        "2.31.0",
+    )
+    kev = Advisory(
+        "GHSA-4x9r-j582-cgr8",
+        "pyspark",
+        "Apache Spark UI impersonation",
+        "details",
+        ("CVE-2022-33891",),
+        8.8,
+        (AffectedRange("0", "3.1.3"),),
+        "3.1.3",
+    )
+    pyspark = Package("pyspark", "2.4.0", "pyspark==2.4.0")
+    findings = [
+        Finding(package=pyspark, advisory=kev, in_kev=True, rank=1),
+        Finding(package=requests, advisory=critical, in_kev=False, rank=2),
+    ]
+    return ScanResult(
+        packages=[requests, anyio, pyspark],
+        findings=findings,
+        explanations=[],
+        no_match=["anyio"],
+    )
+
+
+def test_cyclonedx_document_shape():
+    document = cyclonedx_json(_result(), "0.3.0")
+    assert document["bomFormat"] == "CycloneDX"
+    assert document["specVersion"] == "1.5"
+    assert document["metadata"]["tools"]["components"][0]["version"] == "0.3.0"
+    components = {component["name"]: component for component in document["components"]}
+    assert set(components) == {"requests", "anyio", "pyspark"}
+    assert components["requests"]["purl"] == "pkg:pypi/requests@2.25.0"
+    assert components["anyio"]["bom-ref"] == "pkg:pypi/anyio@4.16.0"
+
+
+def test_cyclonedx_vulnerabilities_link_to_components():
+    document = cyclonedx_json(_result(), "0.3.0")
+    vulns = {entry["id"]: entry for entry in document["vulnerabilities"]}
+    proxy = vulns["GHSA-j8r2-6x86-q33q"]
+    assert proxy["affects"] == [{"ref": "pkg:pypi/requests@2.25.0"}]
+    assert proxy["ratings"][0]["severity"] == "medium"
+    assert proxy["ratings"][0]["score"] == 6.1
+    assert proxy["recommendation"] == "Upgrade to 2.31.0 or later."
+
+    spark = vulns["GHSA-4x9r-j582-cgr8"]
+    assert {"name": "vulnscout:known_exploited", "value": "true"} in spark["properties"]
+    assert spark["ratings"][0]["severity"] == "high"
+    assert "vulnscout:resolved_from" not in json.dumps(spark)
+
+
+def test_cyclonedx_without_findings_is_still_valid():
+    document = cyclonedx_json(
+        ScanResult([Package("anyio", "4.16.0", "anyio==4.16.0")], [], [], ["anyio"]),
+        "0.3.0",
+    )
+    assert document["components"]
+    assert document["vulnerabilities"] == []
+
+
+def test_purl_encodes_versions_that_contain_reserved_characters():
+    package = Package("weird.pkg", "1.0+local", "weird.pkg==1.0+local")
+    document = cyclonedx_json(ScanResult([package], [], [], []), "0.3.0")
+    assert document["components"][0]["purl"] == "pkg:pypi/weird.pkg@1.0%2Blocal"
+    assert document["components"][0]["bom-ref"] == "pkg:pypi/weird.pkg@1.0%2Blocal"
+
+
+def test_spdx_ids_stay_unique_when_slugs_collide():
+    packages = [
+        Package("pkg", "1!0", "pkg==1!0"),
+        Package("pkg", "1-0", "pkg==1-0"),
+    ]
+    text = spdx_text(ScanResult(packages, [], [], []), "0.3.0")
+    ids = [line.split(": ", 1)[1] for line in text.splitlines() if line.startswith("SPDXID: SPDXRef-Package")]
+    assert len(ids) == 2
+    assert len(set(ids)) == 2
+
+
+def test_spdx_document_headers_and_packages():
+    text = spdx_text(_result(), "0.3.0")
+    assert "SPDXVersion: SPDX-2.3" in text
+    assert "DataLicense: CC0-1.0" in text
+    assert "SPDXID: SPDXRef-DOCUMENT" in text
+    assert "Creator: Tool: vulnscout-0.3.0" in text
+    assert "DocumentNamespace: https://vulnscout.local/spdx/" in text
+    assert text.count("PackageName: ") == 3
+    assert "PackageName: anyio" in text
+    assert "ExternalRef: PACKAGE-MANAGER purl pkg:pypi/anyio@4.16.0" in text
+
+
+def test_spdx_records_vulnerabilities_per_package():
+    text = spdx_text(_result(), "0.3.0")
+    lines = [line for line in text.splitlines() if line.startswith("PackageComment:")]
+    assert len(lines) == 2
+    joined = "\n".join(lines)
+    assert "GHSA-j8r2-6x86-q33q (medium)" in joined
+    assert "GHSA-4x9r-j582-cgr8 (high, KEV)" in joined
+    assert text.count("Relationship: SPDXRef-DOCUMENT DESCRIBES") == 3

@@ -25,6 +25,28 @@ def test_example_requirements_is_pinned():
     assert pins and all("==" in line for line in pins)
 
 
+def test_reusable_workflow_and_ci_docs_exist():
+    workflow = (
+        ROOT / ".github" / "workflows" / "vulnscout-reusable.yml"
+    ).read_text(encoding="utf-8")
+    docs = (ROOT / "docs" / "ci.md").read_text(encoding="utf-8")
+    for token in (
+        "workflow_call",
+        "requirements-path",
+        "fail-on",
+        "--fail-on",
+        "--sbom",
+        "upload-artifact",
+        "gh pr comment",
+        "REQUIREMENTS_PATH",
+        "continue-on-error: true",
+    ):
+        assert token in workflow
+    assert "vulnscout-sbom.cdx.json" in docs
+    assert "| `2` |" in docs
+    assert 'echo "exit=$?"' in docs
+
+
 def test_ci_workflow_runs_the_offline_suite():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     lock = (ROOT / "requirements.lock").read_text(encoding="utf-8")
