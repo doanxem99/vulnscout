@@ -144,6 +144,36 @@ hide-the-fix, delimiter breakout, fake system prompt, prompt exfiltration). Defe
 untrusted-data delimiters, a citation allowlist, a fixed-version consistency check, and a
 deterministic fallback that withholds output which cannot be verified.
 
+## CI gate and SBOM
+
+`scan` can fail a pipeline and export the scanned inventory:
+
+```bash
+vulnscout scan -r requirements.txt --fail-on high \
+  --sbom vulnscout-sbom.cdx.json --spdx vulnscout-sbom.spdx
+```
+
+Exit codes: `0` clean, `1` gate tripped, `2` usage, configuration, source or network error.
+Gate levels are `kev`, `critical`, `high`, `medium` and `any`; `high` includes critical.
+CycloneDX 1.5 JSON and SPDX 2.3 tag-value files are written even when the gate trips.
+
+A reusable workflow runs the same thing on push and pull request, uploads the SBOM,
+writes a job summary and comments on the PR:
+
+```yaml
+jobs:
+  vulnscout:
+    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.3.0
+    with:
+      requirements-path: requirements.txt
+      fail-on: high
+    permissions:
+      contents: read
+      pull-requests: write
+```
+
+See [docs/ci.md](docs/ci.md) for the input table and the exit-code contract.
+
 ## Docker
 
 ```bash

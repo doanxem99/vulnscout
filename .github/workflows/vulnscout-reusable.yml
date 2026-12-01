@@ -1,0 +1,112 @@
+name: VulnScout gate
+
+on:
+  workflow_call:
+    inputs:
+      requirements-path:
+        description: Dependency file to scan (requirements, pyproject or a lockfile)
+        type: string
+        default: requirements.txt
+      fail-on:
+        description: Gate level, one of kev, critical, high, medium, any
+        type: string
+        default: high
+      vulnscout-source:
+        description: pip requirement used to install VulnScout
+        type: string
+        default: "git+https://github.com/doanxem99/vulnscout@main"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install VulnScout
+        run: pip install "${{ inputs.vulnscout-source }}"
+      - name: Sync OSV advisories and CISA KEV
+        run: vulnscout sync -r "${{ inputs.requirements-path }}" --kev
+      - name: Scan
+        id: scan
+        continue-on-error: true
+        run: |
+          set +e
+          vulnscout scan \
+            -r "${{ inputs.requirements-path }}" \
+            --fail-on "${{ inputs.fail-on }}" \
+            --sbom vulnscout-sbom.cdx.json \
+            --spdx vulnscout-sbom.spdx \
+            --json > vulnscout-report.json
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Upload SBOM and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnscout
+          if-no-files-found: warn
+          path: |
+            vulnscout-sbom.cdx.json
+            vulnscout-sbom.spdx
+            vulnscout-report.json
+      - name: Write job summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          report_path = pathlib.Path("vulnscout-report.json")
+          summary = ["## VulnScout", ""]
+          if report_path.exists() and report_path.stat().st_size:
+              data = json.loads(report_path.read_text(encoding="utf-8"))
+              findings = data.get("findings", [])
+              exploited = [f for f in findings if f.get("in_kev")]
+              summary.append(
+                  f"{len(findings)} findings, {len(exploited)} known exploited, "
+                  f"gate `${{ inputs.fail-on }}`."
+              )
+              summary.append("")
+              summary.append("| Rank | Package | Advisory | Severity | Exploited | Fix |")
+              summary.append("| --- | --- | --- | --- | --- | --- |")
+              for finding in findings[:10]:
+                  advisory = finding.get("advisory", {})
+                  summary.append(
+                      "| {rank} | {package} {version} | {advisory_id} | {severity} | {kev} | {fix} |".format(
+                          rank=finding.get("rank", ""),
+                          package=finding.get("package", ""),
+                          version=finding.get("version", ""),
+                          advisory_id=advisory.get("id", ""),
+                          severity=advisory.get("severity", ""),
+                          kev="yes" if finding.get("in_kev") else "no",
+                          fix=advisory.get("fixed_version") or "none",
+                      )
+                  )
+          else:
+              summary.append("Scan produced no report. Check the job logs.")
+          text = "\n".join(summary) + "\n"
+          pathlib.Path("vulnscout-summary.md").write_text(text, encoding="utf-8")
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              pathlib.Path(step_summary).write_text(text, encoding="utf-8")
+          print(text)
+          PY
+      - name: Comment on the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --body-file vulnscout-summary.md
+      - name: Enforce the gate
+        if: steps.scan.outputs.status != '0'
+        run: |
+          echo "VulnScout gate failed with exit code ${{ steps.scan.outputs.status }}." >&2
+          exit 1

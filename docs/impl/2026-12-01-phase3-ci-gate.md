@@ -1,0 +1,45 @@
+# Implementation: phase 3 CI gate and SBOM
+
+Plan: `docs/plans/2026-12-01-phase3-ci-gate.md`
+Goal: `vulnscout scan` can fail a pipeline on a severity threshold and export CycloneDX 1.5 JSON or SPDX 2.3 text for the scanned packages and findings.
+
+## Files
+
+- `src/vulnscout/pipeline.py`: add `GATE_LEVELS` and `gate_failures(findings, level)`.
+- `src/vulnscout/sbom.py`: `cyclonedx_json(result, tool_version)` and `spdx_text(result, tool_version)`.
+- `src/vulnscout/cli.py`: scan flags `--fail-on`, `--sbom`, `--spdx`; error exits become `2`.
+- `.github/workflows/vulnscout-reusable.yml`: reusable scan workflow.
+- `docs/ci.md`: consumer usage and exit-code contract.
+- Tests: `tests/test_gate.py`, `tests/test_sbom.py`, CLI additions in `tests/test_cli.py`, workflow assertions in `tests/test_packaging_docs.py`.
+- Version `0.3.0`.
+
+## Interfaces
+
+```python
+GATE_LEVELS = ("kev", "critical", "high", "medium", "any")
+def gate_failures(findings: list[Finding], level: str) -> list[Finding]
+def cyclonedx_json(result: ScanResult, tool_version: str) -> dict
+def spdx_text(result: ScanResult, tool_version: str) -> str
+```
+
+Exit codes: `0` pass, `1` gate tripped, `2` usage/config/source/network error.
+
+## Tasks
+
+- [x] Gate helper + tests (`pytest tests/test_gate.py -q`) — 5 passed.
+- [x] CLI flags, SBOM writing, exit-code change + tests (`pytest tests/test_cli.py -q`) — 26 passed with gate tests.
+- [x] CycloneDX export + tests (`pytest tests/test_sbom.py -q -k cyclonedx`) — 3 passed.
+- [x] SPDX export + tests (`pytest tests/test_sbom.py -q -k spdx`) — 2 passed.
+- [x] Reusable workflow + docs + file assertions (`pytest tests/test_packaging_docs.py -q`) — passed.
+- [x] Full run and manual exit-code checks (`pytest -q`; three CLI runs) — 134 passed; high=1, clean=0, requests_kev=0, example_kev=1; CycloneDX 1.5 with 5 components and 28 vulnerabilities; SPDX 2.3 with 5 packages.
+
+## Accepted risks and shortcuts
+
+- `shortcut:` Gate compares the qualitative severity label (CVSS band), not a user-set per-CVE score; upgrade when policy needs per-advisory overrides.
+- `shortcut:` SPDX `Created:` timestamp uses the run time, so the file is not byte-reproducible; supply a fixed value only if reproducible SBOM diffs are required.
+- `shortcut:` The reusable workflow installs VulnScout from a configurable git source defaulting to `doanxem99/vulnscout@main`; publishing to PyPI removes that override.
+- No SARIF: OSV findings carry no code location.
+
+## Deviations
+
+- (none yet)
