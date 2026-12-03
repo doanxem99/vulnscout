@@ -4,6 +4,12 @@ A security assistant that turns a Python vulnerability scan into a clear action 
 Scanners such as `pip-audit` say "30 known vulnerabilities"; VulnScout says which ones
 matter, why, and what to do first, with a source next to every claim.
 
+## Demos
+
+- `demos/vulnscout-dashboard.mp4` — paste a pinned dependency, scan, ranked records with fix and source (33 s).
+- `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
+- `demos/vulnscout-demo.mp4` — earlier clip of the same dashboard flow.
+
 ## What it does
 
 - Reads a `requirements.txt` and parses pinned dependencies (v1 covers Python packages only).
