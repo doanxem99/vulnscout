@@ -17,3 +17,4 @@ Log:
 - [7] act: review fixes (go.sum /go.mod retention, strict SemVer, invalid-version guard, unbounded npm v1 walk, purl + encoding and lowercased Go paths, bench ecosystem, non-object entries) | observe: 154 passed; live scans unchanged | check: green
 Stop reason: build loop complete; review folded
 Degraded: none
+Finish: branch `feat/phase4-ecosystems` -> PR #4 (checks green) -> squash-merged; tag `v0.4.0` pushed; main and tag CI green. Main verification: 154 passed; live npm scan 4 findings, Go scan 27 findings; purls `pkg:npm/...` and `pkg:golang/...`; legacy DB migrated to the three-column index.
