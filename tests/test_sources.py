@@ -36,6 +36,10 @@ def test_load_dependencies_text_for_npm_go_and_requirements():
     assert requirements.kind == "requirements"
     assert requirements.packages[0].ecosystem == "PyPI"
 
+    fallback = load_dependencies_text("attrs==24.1.0\n", "constraints.toml")
+    assert fallback.kind == "requirements"
+    assert fallback.packages[0].name == "attrs"
+
     junk = load_dependencies_text("not a go line\n", "go.sum")
     assert junk.packages == []
     assert junk.skipped

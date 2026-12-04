@@ -29,3 +29,14 @@ Goal: The API and dashboard accept npm lockfiles and go.sum, expose the gate, an
 - `shortcut:` The dashboard sends full lockfile text to the local API; that is fine on
   localhost, and online mode still sends only the question and matched advisories.
 - The reusable workflow and API are still unauthenticated by design.
+
+## Review round
+
+- Independent review: 8 findings, 0 P0, 1 P1. Fixed the P1 (Ask lost the filename, so npm and
+  Go questions re-parsed as requirements) and the P2s: scanned inputs now update only on
+  success, the file picker drops unsupported `.toml`/`.lock`, and a late file read cannot
+  overwrite a newer selection. Added tests for unknown gate level (422), `/sbom` never
+  calling the model, Ask with a lockfile filename, and unknown-filename fallback.
+- Deferred P3: a scripted browser interaction test (the live browser run covers it), since
+  Playwright is not part of the pytest environment.
+- 165 tests pass; detector reports only the pinned bone palette.

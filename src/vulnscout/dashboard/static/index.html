@@ -683,7 +683,7 @@
     <form id="scan-form" novalidate>
       <div class="field">
         <label class="field-label" for="dependency-file">Dependency file</label>
-        <input type="file" id="dependency-file" accept=".txt,.toml,.lock,.json,.sum" class="file-input">
+        <input type="file" id="dependency-file" accept=".txt,.json,.sum" class="file-input">
         <p class="file-name" id="file-name">Pasted text, no file</p>
       </div>
 
@@ -824,6 +824,7 @@ pyspark==2.4.0</textarea>
   var scannedRequirements = "";
   var scannedFilename = null;
   var currentFilename = null;
+  var fileGeneration = 0;
   var providerLabel = "the configured provider";
 
   function mode() {
@@ -848,7 +849,9 @@ pyspark==2.4.0</textarea>
   fileInput.addEventListener("change", function (event) {
     var file = event.target.files && event.target.files[0];
     if (!file) return;
+    var generation = ++fileGeneration;
     file.text().then(function (content) {
+      if (generation !== fileGeneration) return;
       $("requirements").value = content;
       currentFilename = file.name;
       fileName.textContent = file.name;
@@ -858,6 +861,7 @@ pyspark==2.4.0</textarea>
   });
 
   $("requirements").addEventListener("input", function () {
+    fileGeneration += 1;
     if (fileInput.value) {
       fileInput.value = "";
     }
@@ -1037,8 +1041,6 @@ pyspark==2.4.0</textarea>
       compression_level: parseInt($("compression").value, 10),
       fail_on: failOn.value || null
     };
-    scannedRequirements = payload.requirements_text;
-    scannedFilename = payload.filename;
     fetch("/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1051,6 +1053,8 @@ pyspark==2.4.0</textarea>
         });
       })
       .then(function (data) {
+        scannedRequirements = payload.requirements_text;
+        scannedFilename = payload.filename;
         render(data);
         railStatus.textContent = data.mode === "online"
           ? "Online mode. Matched advisories were sent to " + providerLabel + "."
@@ -1087,6 +1091,7 @@ pyspark==2.4.0</textarea>
       body: JSON.stringify({
         question: question,
         requirements_text: scannedRequirements,
+        filename: scannedFilename,
         mode: mode(),
         online_opt_in: onlineOptIn.checked
       })

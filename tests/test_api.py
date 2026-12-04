@@ -151,10 +151,48 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         'data-format="spdx"',
         'fetch("/sbom"',
         "filename: currentFilename",
+        "filename: scannedFilename",
         "fail_on: failOn.value",
         "not_checked",
     ):
         assert token in page
+
+
+def test_api_rejects_unknown_gate_level(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post(
+        "/scan", json={"requirements_text": "requests==2.25.0", "fail_on": "severe"}
+    )
+    assert response.status_code == 422
+
+
+def test_api_sbom_never_calls_the_model(tmp_path: Path):
+    fake = PromptAwareClient()
+    app, _ = _app(tmp_path, client=fake)
+    client = TestClient(app)
+    text = (FIXTURES / "sources" / "package-lock.v3.json").read_text(encoding="utf-8")
+    client.post("/sbom", json={"requirements_text": text, "filename": "package-lock.json"})
+    client.post(
+        "/sbom",
+        json={"requirements_text": text, "filename": "package-lock.json", "format": "spdx"},
+    )
+    assert fake.calls == 0
+
+
+def test_api_ask_accepts_a_lockfile_filename(tmp_path: Path):
+    client = TestClient(_multi_app(tmp_path))
+    text = (FIXTURES / "sources" / "package-lock.v3.json").read_text(encoding="utf-8")
+    data = client.post(
+        "/ask",
+        json={
+            "question": "which finding mentions lodash?",
+            "requirements_text": text,
+            "filename": "package-lock.json",
+        },
+    ).json()
+    assert data["matched_finding_ids"]
+    assert any("GHSA" in citation for citation in data["citations"])
 
 
 def test_api_ask_answers_with_citations(tmp_path: Path):

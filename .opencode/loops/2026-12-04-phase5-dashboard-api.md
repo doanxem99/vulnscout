@@ -15,3 +15,4 @@ Log:
 - [5] act: live browser run on package-lock, gate high; detector | observe: 5 records, gate fails 2, npm stamp, CycloneDX download 3824 bytes via /sbom 200; detector only pinned palette | check: green
 Stop reason:
 Degraded: none
+Review: 8 findings, 0 P0, 1 P1 fixed (Ask filename) plus P2s (success-only scanned inputs, picker extensions, stale file read); 165 tests pass.
