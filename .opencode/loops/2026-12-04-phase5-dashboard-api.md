@@ -16,3 +16,4 @@ Log:
 Stop reason:
 Degraded: none
 Review: 8 findings, 0 P0, 1 P1 fixed (Ask filename) plus P2s (success-only scanned inputs, picker extensions, stale file read); 165 tests pass.
+Finish: branch -> PR #6 (checks green) -> merged; tag `v0.5.0`; main and tag CI green, including the Gate self-test on the tag. Main verification: 165 passed; live dashboard run uploaded a package-lock, high gate failed with 2 findings, npm stamp and Not checked note shown, CycloneDX downloaded through POST /sbom (200, 68 ms).
