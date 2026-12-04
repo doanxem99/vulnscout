@@ -47,6 +47,21 @@ def test_reusable_workflow_and_ci_docs_exist():
     assert 'echo "exit=$?"' in docs
 
 
+def test_reusable_workflow_has_a_self_test_caller():
+    caller = (
+        ROOT / ".github" / "workflows" / "vulnscout-selftest.yml"
+    ).read_text(encoding="utf-8")
+    fixture = (ROOT / "tests" / "fixtures" / "sources" / "clean-requirements.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "workflow_dispatch" in caller
+    assert "uses: ./.github/workflows/vulnscout-reusable.yml" in caller
+    assert "requirements-path: tests/fixtures/sources/clean-requirements.txt" in caller
+    assert "fail-on: high" in caller
+    assert "vulnscout-source:" in caller
+    assert "==" in fixture
+
+
 def test_ci_workflow_runs_the_offline_suite():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     lock = (ROOT / "requirements.lock").read_text(encoding="utf-8")

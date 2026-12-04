@@ -1,0 +1,21 @@
+name: Gate self-test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/vulnscout-reusable.yml"
+      - ".github/workflows/vulnscout-selftest.yml"
+      - "tests/fixtures/sources/clean-requirements.txt"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  clean-scan:
+    uses: ./.github/workflows/vulnscout-reusable.yml
+    with:
+      requirements-path: tests/fixtures/sources/clean-requirements.txt
+      fail-on: high
+      vulnscout-source: "."
