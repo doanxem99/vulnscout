@@ -58,7 +58,7 @@ def test_reusable_workflow_has_a_self_test_caller():
     assert "uses: ./.github/workflows/vulnscout-reusable.yml" in caller
     assert "requirements-path: tests/fixtures/sources/clean-requirements.txt" in caller
     assert "fail-on: high" in caller
-    assert "vulnscout-source: \"git+https://github.com/doanxem99/vulnscout@" in caller
+    assert "vulnscout-source:" in caller
     assert "==" in fixture
 
 

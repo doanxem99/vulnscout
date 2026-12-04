@@ -18,4 +18,4 @@ jobs:
     with:
       requirements-path: tests/fixtures/sources/clean-requirements.txt
       fail-on: high
-      vulnscout-source: "git+https://github.com/doanxem99/vulnscout@${{ github.sha }}"
+      vulnscout-source: "."
