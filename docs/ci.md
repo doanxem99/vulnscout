@@ -54,7 +54,7 @@ Inputs:
 
 | Input | Default | Purpose |
 | --- | --- | --- |
-| `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock |
+| `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, package-lock.json or go.sum |
 | `fail-on` | `high` | Gate level passed to `scan --fail-on` |
 | `vulnscout-source` | `git+https://github.com/doanxem99/vulnscout@main` | How the workflow installs VulnScout; pin a tag for stability |
 

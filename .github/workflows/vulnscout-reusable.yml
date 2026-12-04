@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       requirements-path:
-        description: Dependency file to scan (requirements, pyproject or a lockfile)
+        description: Dependency file to scan (requirements, pyproject, lockfile or go.sum)
         type: string
         default: requirements.txt
       fail-on:

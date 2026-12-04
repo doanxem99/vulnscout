@@ -1,6 +1,6 @@
 # VulnScout
 
-A security assistant that turns a Python vulnerability scan into a clear action list.
+A security assistant that turns a dependency vulnerability scan into a clear action list.
 Scanners such as `pip-audit` say "30 known vulnerabilities"; VulnScout says which ones
 matter, why, and what to do first, with a source next to every claim.
 
@@ -12,7 +12,8 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## What it does
 
-- Reads a `requirements.txt` and parses pinned dependencies (v1 covers Python packages only).
+- Reads Python and JavaScript dependency files and Go module checksums, and parses pinned
+  versions from each.
 - Matches each version against a local copy of the OSV vulnerability database in SQLite.
   Plain code does this comparison; no model is involved.
 - Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
@@ -89,6 +90,8 @@ falls back to CISA's official GitHub mirror and prints the source it used.
 | `poetry.lock` | exact versions, authoritative |
 | `uv.lock` | exact versions, workspace root skipped |
 | `Pipfile.lock` | `default` and `develop`, exact versions |
+| `package-lock.json` | npm v1, v2 and v3; exact versions, workspace and linked entries skipped |
+| `go.sum` | Go module paths and versions, `/go.mod` checksum lines ignored |
 | `--installed` | every distribution visible to the running interpreter |
 
 Unpinned and range versions resolve from the interpreter running VulnScout, and every
@@ -111,6 +114,8 @@ vulnscout sync -r requirements.txt --kev      # refresh OSV advisories and the K
 vulnscout sync -r pyproject.toml --kev        # any supported input works here too
 vulnscout scan -r requirements.txt            # ranked action list with sources
 vulnscout scan -r pyproject.toml              # same, from project metadata
+vulnscout scan -r package-lock.json           # npm lockfile
+vulnscout scan -r go.sum                      # Go module checksums
 vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
@@ -192,7 +197,8 @@ model next to the app.
 
 ## Limits
 
-- Version 1 covers Python packages only.
+- Covers Python, npm and Go in version 1. Packages from other ecosystems, and npm or Go
+  dependencies without a lockfile or checksum file, are not scanned.
 - Ranges and bare names are resolved from the environment running VulnScout, not by a
   dependency solver. Use a lockfile when you need authoritative versions.
 - "No match" means no published vulnerability as of the last data update. It does not mean

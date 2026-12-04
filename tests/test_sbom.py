@@ -78,6 +78,37 @@ def test_cyclonedx_without_findings_is_still_valid():
     assert document["vulnerabilities"] == []
 
 
+def test_sbom_purls_for_npm_and_go():
+    packages = [
+        Package("@babel/core", "7.24.0", "@babel/core@7.24.0", ecosystem="npm"),
+        Package("golang.org/x/text", "v0.3.7", "golang.org/x/text v0.3.7", ecosystem="Go"),
+        Package("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+    ]
+    result = ScanResult(packages=packages, findings=[], explanations=[], no_match=[])
+    cdx = cyclonedx_json(result, "0.4.0")
+    purls = [component["purl"] for component in cdx["components"]]
+    assert "pkg:npm/%40babel/core@7.24.0" in purls
+    assert "pkg:npm/lodash@4.17.20" in purls
+    assert "pkg:golang/golang.org/x/text@v0.3.7" in purls
+    spdx = spdx_text(result, "0.4.0")
+    assert "ExternalRef: PACKAGE-MANAGER purl pkg:npm/%40babel/core@7.24.0" in spdx
+    assert "ExternalRef: PACKAGE-MANAGER purl pkg:golang/golang.org/x/text@v0.3.7" in spdx
+
+
+def test_purl_encodes_plus_and_lowercases_go_paths():
+    package = Package(
+        "github.com/BurntSushi/toml",
+        "v2.4.0+incompatible",
+        "x",
+        ecosystem="Go",
+    )
+    document = cyclonedx_json(ScanResult([package], [], [], []), "0.4.0")
+    assert (
+        document["components"][0]["purl"]
+        == "pkg:golang/github.com/burntsushi/toml@v2.4.0%2Bincompatible"
+    )
+
+
 def test_purl_encodes_versions_that_contain_reserved_characters():
     package = Package("weird.pkg", "1.0+local", "weird.pkg==1.0+local")
     document = cyclonedx_json(ScanResult([package], [], [], []), "0.3.0")

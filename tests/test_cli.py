@@ -206,6 +206,52 @@ def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
     assert "Source error" in capsys.readouterr().err
 
 
+def test_prompts_are_ecosystem_neutral():
+    from vulnscout.llm.prompts import _SYSTEM_EXPLAIN, _SYSTEM_QA
+
+    assert "Python" not in _SYSTEM_EXPLAIN
+    assert "Python" not in _SYSTEM_QA
+    assert "software dependencies" in _SYSTEM_EXPLAIN
+
+
+def test_cli_scan_npm_and_go_from_lockfiles(tmp_path: Path, capsys):
+    import json as jsonlib
+
+    db = tmp_path / "multi.db"
+    store = OSVStore(db)
+    store.init_db()
+    data = jsonlib.loads(
+        (Path(__file__).parent / "fixtures" / "sources" / "osv_npm_go.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    from vulnscout.models import Package
+
+    store.upsert_advisories_from_osv_batch(
+        [
+            Package("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+            Package("golang.org/x/text", "v0.3.6", "x", ecosystem="Go"),
+        ],
+        data,
+    )
+
+    lock = Path(__file__).parent / "fixtures" / "sources" / "package-lock.v3.json"
+    assert main(["scan", "-r", str(lock), "--db", str(db), "--no-llm", "--json"]) == 0
+    captured = capsys.readouterr()
+    payload = jsonlib.loads(captured.out)
+    npm_findings = [f for f in payload["findings"] if f["ecosystem"] == "npm"]
+    assert npm_findings
+    assert npm_findings[0]["package"] == "lodash"
+    assert "Not checked:" in captured.err
+
+    go_sum = Path(__file__).parent / "fixtures" / "sources" / "go.sum"
+    assert main(["scan", "-r", str(go_sum), "--db", str(db), "--no-llm", "--json"]) == 0
+    go_payload = jsonlib.loads(capsys.readouterr().out)
+    go_findings = [f for f in go_payload["findings"] if f["ecosystem"] == "Go"]
+    assert go_findings
+    assert go_findings[0]["package"] == "golang.org/x/text"
+
+
 def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert main(["sync", "--db", str(tmp_path / "x.db")]) == 2
     assert "Nothing to do" in capsys.readouterr().err

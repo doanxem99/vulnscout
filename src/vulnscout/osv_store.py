@@ -11,11 +11,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
-from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from vulnscout.config import DEFAULT_KEV_URL
-from vulnscout.models import Advisory, AffectedRange, Package
+from vulnscout.models import Advisory, AffectedRange, Package, normalize_name
 
 OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
@@ -90,7 +89,7 @@ def _lowest_fixed(ranges: tuple[AffectedRange, ...]) -> str | None:
         return sorted(fixed)[0]
 
 
-def advisory_from_osv(raw: dict, package_name: str) -> Advisory:
+def advisory_from_osv(raw: dict, package_name: str, ecosystem: str = "PyPI") -> Advisory:
     summary = raw.get("summary") or ""
     details = raw.get("details") or ""
     if not summary:
@@ -101,11 +100,12 @@ def advisory_from_osv(raw: dict, package_name: str) -> Advisory:
             score = cvss_v3_base_score(item.get("score", ""))
             break
     ranges: list[AffectedRange] = []
+    wanted = normalize_name(package_name, ecosystem)
     for affected in raw.get("affected", []):
         pkg = affected.get("package", {})
-        if pkg.get("ecosystem") != "PyPI":
+        if pkg.get("ecosystem") != ecosystem:
             continue
-        if canonicalize_name(pkg.get("name", "")) != package_name:
+        if normalize_name(pkg.get("name", ""), ecosystem) != wanted:
             continue
         for entry in affected.get("ranges", []):
             if entry.get("type", "ECOSYSTEM") not in ("ECOSYSTEM", "SEMVER"):
@@ -114,7 +114,7 @@ def advisory_from_osv(raw: dict, package_name: str) -> Advisory:
     label = (raw.get("database_specific") or {}).get("severity")
     return Advisory(
         id=raw["id"],
-        package_name=package_name,
+        package_name=wanted,
         summary=summary or f"Advisory {raw['id']}",
         details=details,
         aliases=tuple(raw.get("aliases", [])),
@@ -123,6 +123,7 @@ def advisory_from_osv(raw: dict, package_name: str) -> Advisory:
         fixed_version=_lowest_fixed(tuple(ranges)),
         references=tuple(r.get("url", "") for r in raw.get("references", []) if r.get("url")),
         severity_label=str(label).lower() if label else "",
+        package_ecosystem=ecosystem,
     )
 
 
@@ -141,11 +142,11 @@ class OSVStore:
         conn.execute("DELETE FROM advisories WHERE id = ?", (advisory_id,))
         conn.execute("DELETE FROM package_index WHERE advisory_id = ?", (advisory_id,))
 
-    def _indexed_ids(self, package_name: str) -> set[str]:
+    def _indexed_ids(self, package_name: str, ecosystem: str = "PyPI") -> set[str]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT advisory_id FROM package_index WHERE package_name = ?",
-                (canonicalize_name(package_name),),
+                "SELECT advisory_id FROM package_index WHERE ecosystem = ? AND package_name = ?",
+                (ecosystem, normalize_name(package_name, ecosystem)),
             ).fetchall()
         return {row[0] for row in rows}
 
@@ -159,9 +160,10 @@ class OSVStore:
                     updated_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS package_index (
+                    ecosystem TEXT NOT NULL DEFAULT 'PyPI',
                     package_name TEXT NOT NULL,
                     advisory_id TEXT NOT NULL,
-                    PRIMARY KEY (package_name, advisory_id)
+                    PRIMARY KEY (ecosystem, package_name, advisory_id)
                 );
                 CREATE TABLE IF NOT EXISTS kev (
                     cve_id TEXT PRIMARY KEY,
@@ -175,6 +177,22 @@ class OSVStore:
                 );
                 """
             )
+            columns = [row[1] for row in conn.execute("PRAGMA table_info(package_index)")]
+            if columns and "ecosystem" not in columns:
+                conn.executescript(
+                    """
+                    ALTER TABLE package_index RENAME TO package_index_old;
+                    CREATE TABLE package_index (
+                        ecosystem TEXT NOT NULL DEFAULT 'PyPI',
+                        package_name TEXT NOT NULL,
+                        advisory_id TEXT NOT NULL,
+                        PRIMARY KEY (ecosystem, package_name, advisory_id)
+                    );
+                    INSERT INTO package_index (ecosystem, package_name, advisory_id)
+                    SELECT 'PyPI', package_name, advisory_id FROM package_index_old;
+                    DROP TABLE package_index_old;
+                    """
+                )
 
     def upsert_advisories_from_osv_batch(
         self, packages: list[Package], batch_json: dict
@@ -184,7 +202,7 @@ class OSVStore:
         stored = 0
         with self._connect() as conn:
             for package, result in zip(packages, rows):
-                name = canonicalize_name(package.name)
+                name = normalize_name(package.name, package.ecosystem)
                 for vuln in result.get("vulns", []):
                     if vuln.get("withdrawn"):
                         self._delete_advisory(conn, vuln["id"])
@@ -194,7 +212,8 @@ class OSVStore:
                         (vuln["id"], json.dumps(vuln), now),
                     )
                     conn.execute(
-                        "INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, vuln["id"])
+                        "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+                        (package.ecosystem, name, vuln["id"]),
                     )
                     stored += 1
         return stored
@@ -206,14 +225,22 @@ class OSVStore:
             return 0
         body = {
             "queries": [
-                {"package": {"name": p.name, "ecosystem": "PyPI"}, "version": p.version}
+                {
+                    "package": {"name": p.name, "ecosystem": p.ecosystem},
+                    "version": p.version,
+                }
                 for p in packages
             ]
         }
         owned = client is None
         client = client or httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT})
         try:
-            existing = {canonicalize_name(p.name): self._indexed_ids(p.name) for p in packages}
+            existing = {
+                (p.ecosystem, normalize_name(p.name, p.ecosystem)): self._indexed_ids(
+                    p.name, p.ecosystem
+                )
+                for p in packages
+            }
             response = client.post(OSV_BATCH_URL, json=body)
             response.raise_for_status()
             data = response.json()
@@ -229,14 +256,14 @@ class OSVStore:
         client: httpx.Client,
         packages: list[Package],
         results: list[dict],
-        existing: dict[str, set[str]],
+        existing: dict[tuple[str, str], set[str]],
     ) -> None:
         """Refresh or drop advisories that were indexed before but are absent now."""
         now = datetime.now(timezone.utc).isoformat()
         for package, result in zip(packages, results):
-            name = canonicalize_name(package.name)
+            name = normalize_name(package.name, package.ecosystem)
             current = {vuln["id"] for vuln in result.get("vulns", [])}
-            stale = existing.get(name, set()) - current
+            stale = existing.get((package.ecosystem, name), set()) - current
             for advisory_id in stale:
                 try:
                     response = client.get(f"{OSV_VULN_URL}/{advisory_id}")
@@ -257,7 +284,8 @@ class OSVStore:
                         (advisory_id, json.dumps(raw), now),
                     )
                     conn.execute(
-                        "INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, advisory_id)
+                        "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+                        (package.ecosystem, name, advisory_id),
                     )
 
     def _store_full_records(
@@ -327,14 +355,16 @@ class OSVStore:
                 client.close()
         raise httpx.HTTPError(f"KEV download failed from {candidates}: {last_error}")
 
-    def get_advisories_for_package(self, package_name: str) -> list[Advisory]:
-        name = canonicalize_name(package_name)
+    def get_advisories_for_package(
+        self, package_name: str, ecosystem: str = "PyPI"
+    ) -> list[Advisory]:
+        name = normalize_name(package_name, ecosystem)
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT a.raw_json FROM advisories a "
                 "JOIN package_index p ON p.advisory_id = a.id "
-                "WHERE p.package_name = ? ORDER BY a.id",
-                (name,),
+                "WHERE p.ecosystem = ? AND p.package_name = ? ORDER BY a.id",
+                (ecosystem, name),
             ).fetchall()
         advisories: list[Advisory] = []
         seen: set[str] = set()
@@ -342,16 +372,20 @@ class OSVStore:
             raw = json.loads(raw_json)
             if raw["id"] in seen or raw.get("withdrawn"):
                 continue
+            advisory = advisory_from_osv(raw, name, ecosystem)
+            if not advisory.affected_ranges:
+                continue
             seen.add(raw["id"])
-            advisories.append(advisory_from_osv(raw, name))
+            advisories.append(advisory)
         return advisories
 
-    def package_names(self) -> list[str]:
+    def package_names(self) -> list[tuple[str, str]]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT DISTINCT package_name FROM package_index ORDER BY package_name"
+                "SELECT DISTINCT ecosystem, package_name FROM package_index "
+                "ORDER BY ecosystem, package_name"
             ).fetchall()
-        return [row[0] for row in rows]
+        return [(row[0], row[1]) for row in rows]
 
     def is_in_kev(self, advisory: Advisory) -> bool:
         cves = (advisory.id, *advisory.aliases)

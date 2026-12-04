@@ -2,57 +2,126 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
+from functools import cmp_to_key
 
-from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
-from vulnscout.models import Advisory, AffectedRange, Finding, Package
+from vulnscout.models import Advisory, AffectedRange, Finding, Package, normalize_name
 from vulnscout.osv_store import OSVStore
+
+_SEMVER_RE = re.compile(
+    r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
+    r"(?:-(?P<pre>[0-9A-Za-z.-]+))?(?:\+(?P<build>[0-9A-Za-z.-]+))?$"
+)
+
+
+def parse_semver(version_str: str, allow_v_prefix: bool = False) -> tuple | None:
+    """Parse an npm/Go SemVer string; None when it is not SemVer 2.0.0."""
+    text = (version_str or "").strip()
+    if allow_v_prefix and text.startswith("v"):
+        text = text[1:]
+    match = _SEMVER_RE.match(text)
+    if not match:
+        return None
+    pre = tuple(match["pre"].split(".")) if match["pre"] else ()
+    build = tuple(match["build"].split(".")) if match["build"] else ()
+    for token in (*pre, *build):
+        if not token:
+            return None
+        if token.isdigit() and len(token) > 1 and token.startswith("0"):
+            return None
+    return (int(match["major"]), int(match["minor"]), int(match["patch"]), pre)
+
+
+def _compare_semver(left: tuple, right: tuple) -> int:
+    for index in range(3):
+        if left[index] != right[index]:
+            return -1 if left[index] < right[index] else 1
+    left_pre, right_pre = left[3], right[3]
+    if not left_pre and not right_pre:
+        return 0
+    if not left_pre:
+        return 1
+    if not right_pre:
+        return -1
+    for a, b in zip(left_pre, right_pre):
+        a_numeric, b_numeric = a.isdigit(), b.isdigit()
+        if a_numeric and b_numeric:
+            if int(a) != int(b):
+                return -1 if int(a) < int(b) else 1
+        elif a_numeric != b_numeric:
+            return -1 if a_numeric else 1
+        elif a != b:
+            return -1 if a < b else 1
+    if len(left_pre) != len(right_pre):
+        return -1 if len(left_pre) < len(right_pre) else 1
+    return 0
+
+
+def _compare(left: str, right: str, ecosystem: str) -> int | None:
+    if ecosystem == "PyPI":
+        try:
+            a, b = Version(left), Version(right)
+        except InvalidVersion:
+            return None
+        return (a > b) - (a < b)
+    prefix = ecosystem == "Go"
+    a = parse_semver(left, allow_v_prefix=prefix)
+    b = parse_semver(right, allow_v_prefix=prefix)
+    if a is None or b is None:
+        return None
+    return _compare_semver(a, b)
 
 
 def fixed_version_for(
-    version: str, ranges: tuple[AffectedRange, ...], fallback: str | None = None
+    version: str,
+    ranges: tuple[AffectedRange, ...],
+    fallback: str | None = None,
+    ecosystem: str = "PyPI",
 ) -> str | None:
     """The nearest fix on the branch that actually affects this installed version."""
     candidates = []
     for item in ranges:
-        if item.fixed and is_version_affected(version, (item,)):
+        if item.fixed and is_version_affected(version, (item,), ecosystem):
             candidates.append(item.fixed)
     if not candidates:
         return fallback
-    try:
-        return str(min(candidates, key=Version))
-    except InvalidVersion:
-        return sorted(candidates)[0]
+    ordered = sorted(candidates, key=cmp_to_key(lambda a, b: _compare(a, b, ecosystem) or 0))
+    return ordered[0]
 
 
-def is_version_affected(version_str: str, ranges: tuple[AffectedRange, ...]) -> bool:
-    try:
-        version = Version(version_str)
-    except InvalidVersion:
+def _valid_version(version: str, ecosystem: str) -> bool:
+    if ecosystem == "PyPI":
+        try:
+            Version(version)
+        except InvalidVersion:
+            return False
+        return True
+    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
+
+
+def is_version_affected(
+    version_str: str, ranges: tuple[AffectedRange, ...], ecosystem: str = "PyPI"
+) -> bool:
+    if not _valid_version(version_str, ecosystem):
         return False
     for item in ranges:
         introduced = item.introduced
         if introduced in (None, "", "0"):
             lower_ok = True
         else:
-            try:
-                lower_ok = version >= Version(introduced)
-            except InvalidVersion:
-                lower_ok = False
+            comparison = _compare(version_str, introduced, ecosystem)
+            lower_ok = comparison is not None and comparison >= 0
         if not lower_ok:
             continue
         if item.fixed:
-            try:
-                upper_ok = version < Version(item.fixed)
-            except InvalidVersion:
-                upper_ok = False
+            comparison = _compare(version_str, item.fixed, ecosystem)
+            upper_ok = comparison is not None and comparison < 0
         elif item.last_affected:
-            try:
-                upper_ok = version <= Version(item.last_affected)
-            except InvalidVersion:
-                upper_ok = False
+            comparison = _compare(version_str, item.last_affected, ecosystem)
+            upper_ok = comparison is not None and comparison <= 0
         else:
             upper_ok = True
         if upper_ok:
@@ -60,14 +129,18 @@ def is_version_affected(version_str: str, ranges: tuple[AffectedRange, ...]) -> 
     return False
 
 
-def _dedupe_key(advisory: Advisory) -> tuple[str, str]:
+def _dedupe_key(advisory: Advisory) -> tuple[str, str, str]:
     cves = sorted(a for a in advisory.aliases if a.startswith("CVE-"))
-    return (canonicalize_name(advisory.package_name), cves[0] if cves else advisory.id)
+    return (
+        advisory.package_ecosystem,
+        normalize_name(advisory.package_name, advisory.package_ecosystem),
+        cves[0] if cves else advisory.id,
+    )
 
 
 def _dedupe(findings: list[Finding]) -> list[Finding]:
     """OSV carries the same CVE as GHSA and PYSEC records; keep the richest one."""
-    best: dict[tuple[str, str], Finding] = {}
+    best: dict[tuple[str, str, str], Finding] = {}
     for finding in findings:
         key = _dedupe_key(finding.advisory)
         current = best.get(key)
@@ -86,12 +159,15 @@ def _dedupe(findings: list[Finding]) -> list[Finding]:
 def match_packages(packages: list[Package], store: OSVStore) -> list[Finding]:
     findings: list[Finding] = []
     for package in packages:
-        for advisory in store.get_advisories_for_package(package.name):
+        for advisory in store.get_advisories_for_package(package.name, package.ecosystem):
             if not advisory.affected_ranges:
                 continue
-            if is_version_affected(package.version, advisory.affected_ranges):
+            if is_version_affected(package.version, advisory.affected_ranges, package.ecosystem):
                 nearest_fix = fixed_version_for(
-                    package.version, advisory.affected_ranges, advisory.fixed_version
+                    package.version,
+                    advisory.affected_ranges,
+                    advisory.fixed_version,
+                    package.ecosystem,
                 )
                 finding_advisory = (
                     replace(advisory, fixed_version=nearest_fix)

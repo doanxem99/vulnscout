@@ -1,11 +1,65 @@
 import json
 from pathlib import Path
 
-from vulnscout.matching import is_version_affected, match_packages
-from vulnscout.models import AffectedRange, Package
+from vulnscout.matching import _dedupe, fixed_version_for, is_version_affected, match_packages
+from vulnscout.models import Advisory, AffectedRange, Finding, Package
 from vulnscout.osv_store import OSVStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_normalize_name_per_ecosystem():
+    from vulnscout.models import normalize_name
+
+    assert normalize_name("Flask_Cors", "PyPI") == "flask-cors"
+    assert normalize_name("@Babel/Core", "npm") == "@babel/core"
+    assert normalize_name("github.com/BurntSushi/toml", "Go") == "github.com/BurntSushi/toml"
+
+
+def test_semver_matching_npm_and_go():
+    from vulnscout.matching import parse_semver
+
+    npm_range = (AffectedRange(introduced="0", fixed="4.17.21"),)
+    assert is_version_affected("4.17.15", npm_range, ecosystem="npm") is True
+    assert is_version_affected("4.17.21-rc.1", npm_range, ecosystem="npm") is True
+    assert is_version_affected("4.17.21", npm_range, ecosystem="npm") is False
+    go_range = (AffectedRange(introduced="0", fixed="0.3.8"),)
+    assert is_version_affected("v0.3.7", go_range, ecosystem="Go") is True
+    assert is_version_affected("v0.0.0-20200101000000-abcdef", go_range, ecosystem="Go") is True
+    assert is_version_affected("v2.4.0+incompatible", go_range, ecosystem="Go") is False
+    assert is_version_affected("not-a-semver", go_range, ecosystem="Go") is False
+    open_range = (AffectedRange(introduced="0"),)
+    assert is_version_affected("not-a-semver", open_range, ecosystem="Go") is False
+    assert parse_semver("v2.4.0+incompatible", allow_v_prefix=True) == parse_semver("2.4.0")
+    assert parse_semver("1.0.0-alpha..1") is None
+    assert parse_semver("1.0.0-01") is None
+    assert parse_semver("1.0.0+.") is None
+    assert parse_semver("v1.2.3", allow_v_prefix=True) == parse_semver("1.2.3")
+    assert parse_semver("1.2") is None
+
+
+def test_fixed_version_for_semver_branches():
+    ranges = (
+        AffectedRange(introduced="1.0.0", fixed="1.2.0"),
+        AffectedRange(introduced="2.0.0", fixed="2.1.0-rc.1"),
+    )
+    assert fixed_version_for("1.1.0", ranges, ecosystem="npm") == "1.2.0"
+    assert fixed_version_for("2.0.5", ranges, ecosystem="npm") == "2.1.0-rc.1"
+
+
+def test_dedupe_separates_ecosystems_for_the_same_name():
+    pypi = Finding(
+        Package("lodash", "1.0.0", "lodash==1.0.0"),
+        Advisory("GHSA-x", "lodash", "s", "d", ("CVE-2024-0001",), 5.0, (), None),
+        rank=1,
+    )
+    npm = Finding(
+        Package("lodash", "1.0.0", "lodash@1.0.0", ecosystem="npm"),
+        Advisory("GHSA-x", "lodash", "s", "d", ("CVE-2024-0001",), 5.0, (), None, package_ecosystem="npm"),
+        rank=2,
+    )
+    unique = _dedupe([pypi, npm])
+    assert {f.package.ecosystem for f in unique} == {"PyPI", "npm"}
 
 
 def test_affected_range_semantics_introduced_fixed_last_affected():
@@ -75,7 +129,10 @@ def test_dedupe_keeps_same_cve_across_different_packages(tmp_path: Path):
                 "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
                 (raw["id"], json.dumps(raw), "2026-01-01"),
             )
-            conn.execute("INSERT OR IGNORE INTO package_index VALUES (?, ?)", (name, raw["id"]))
+            conn.execute(
+                "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+                ("PyPI", name, raw["id"]),
+            )
     findings = match_packages(
         [Package("requests", "1.0", "requests==1.0"), Package("urllib3", "1.0", "urllib3==1.0")],
         store,

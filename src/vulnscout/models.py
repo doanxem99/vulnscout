@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from packaging.utils import canonicalize_name
+
+
+def normalize_name(name: str, ecosystem: str = "PyPI") -> str:
+    """Per-ecosystem package naming: PyPI canonical, npm lowercase, Go case-sensitive."""
+    if ecosystem == "Go":
+        return name.strip()
+    if ecosystem == "npm":
+        return name.strip().lower()
+    return canonicalize_name(name)
+
 
 @dataclass(frozen=True)
 class Package:
@@ -13,6 +24,7 @@ class Package:
     extras: tuple[str, ...] = ()
     markers: str | None = None
     resolved_from: str | None = None
+    ecosystem: str = "PyPI"
 
 
 @dataclass(frozen=True)
@@ -36,6 +48,7 @@ class Advisory:
     fixed_version: str | None = None
     references: tuple[str, ...] = ()
     severity_label: str = ""
+    package_ecosystem: str = "PyPI"
 
     @property
     def severity(self) -> str:

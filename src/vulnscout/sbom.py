@@ -21,22 +21,28 @@ _SEVERITY = {
 }
 
 
+_PURL_TYPE = {"PyPI": "pypi", "npm": "npm", "Go": "golang"}
+
+
 def _purl(package: Package) -> str:
-    name = quote(package.name, safe=".-_")
+    purl_type = _PURL_TYPE.get(package.ecosystem, package.ecosystem.lower())
+    safe_name = "/.-_" if package.ecosystem in ("npm", "Go") else ".-_"
+    name_value = package.name.lower() if package.ecosystem == "Go" else package.name
+    name = quote(name_value, safe=safe_name)
     version = quote(package.version, safe=".-_")
-    return f"pkg:pypi/{name}@{version}"
+    return f"pkg:{purl_type}/{name}@{version}"
 
 
 def _unique_packages(result: ScanResult) -> list[Package]:
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
     packages = []
     for package in result.packages:
-        key = (package.name, package.version)
+        key = (package.ecosystem, package.name, package.version)
         if key in seen:
             continue
         seen.add(key)
         packages.append(package)
-    return sorted(packages, key=lambda package: (package.name, package.version))
+    return sorted(packages, key=lambda package: (package.name, package.version, package.ecosystem))
 
 
 def cyclonedx_json(result: ScanResult, tool_version: str) -> dict:
@@ -98,25 +104,32 @@ def cyclonedx_json(result: ScanResult, tool_version: str) -> dict:
 
 
 def _spdx_id(package: Package) -> str:
-    slug = re.sub(r"[^A-Za-z0-9.-]", "-", f"{package.name}-{package.version}")
+    slug = re.sub(r"[^A-Za-z0-9.-]", "-", f"{package.ecosystem}-{package.name}-{package.version}")
     digest = hashlib.sha1(
-        f"{package.name}@{package.version}".encode("utf-8")
+        f"{package.ecosystem}:{package.name}@{package.version}".encode("utf-8")
     ).hexdigest()[:8]
     return f"SPDXRef-Package-{slug}-{digest}"
 
 
 def _namespace(packages: list[Package]) -> str:
-    material = "\n".join(f"{package.name}@{package.version}" for package in packages)
+    material = "\n".join(
+        f"{package.ecosystem}:{package.name}@{package.version}" for package in packages
+    )
     digest = hashlib.sha256(material.encode("utf-8")).hexdigest()[:32]
     return f"https://vulnscout.local/spdx/{digest}-{uuid.uuid4().hex[:12]}"
 
 
 def spdx_text(result: ScanResult, tool_version: str) -> str:
     packages = _unique_packages(result)
-    findings_by_component: dict[tuple[str, str], list] = {}
+    findings_by_component: dict[tuple[str, str, str], list] = {}
     for finding in result.findings:
         findings_by_component.setdefault(
-            (finding.package.name, finding.package.version), []
+            (
+                finding.package.ecosystem,
+                finding.package.name,
+                finding.package.version,
+            ),
+            [],
         ).append(finding)
 
     created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -140,7 +153,9 @@ def spdx_text(result: ScanResult, tool_version: str) -> str:
             "FilesAnalyzed: false",
             f"ExternalRef: PACKAGE-MANAGER purl {_purl(package)}",
         ]
-        findings = findings_by_component.get((package.name, package.version), [])
+        findings = findings_by_component.get(
+            (package.ecosystem, package.name, package.version), []
+        )
         if findings:
             described = ", ".join(
                 f"{finding.advisory.id} "

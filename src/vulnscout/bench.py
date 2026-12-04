@@ -35,17 +35,22 @@ class RecordingClient(LLMClient):
 
 def _candidate_packages(store: OSVStore) -> list[Package]:
     packages: list[Package] = []
-    for name in store.package_names():
-        advisories = store.get_advisories_for_package(name)
+    for ecosystem, name in store.package_names():
+        advisories = store.get_advisories_for_package(name, ecosystem)
         chosen = None
         for candidate in ("0.0.1", *(a.affected_ranges[0].introduced or "" for a in advisories)):
             if not candidate:
                 continue
-            if any(is_version_affected(candidate, a.affected_ranges) for a in advisories):
-                chosen = candidate
+            probe = f"v{candidate}" if ecosystem == "Go" and not candidate.startswith("v") else candidate
+            if any(
+                is_version_affected(probe, a.affected_ranges, ecosystem) for a in advisories
+            ):
+                chosen = probe
                 break
         if chosen:
-            packages.append(Package(name, chosen, f"{name}=={chosen}"))
+            packages.append(
+                Package(name, chosen, f"{name}=={chosen}", ecosystem=ecosystem)
+            )
     return packages
 
 
@@ -74,11 +79,12 @@ def _matching_section(
         # shortcut: generated labels, pass --cases for an independent set.
         cases = []
         for package in packages:
-            advisories = store.get_advisories_for_package(package.name)
+            advisories = store.get_advisories_for_package(package.name, package.ecosystem)
             if not advisories:
                 continue
             expected = any(
-                is_version_affected(package.version, a.affected_ranges) for a in advisories
+                is_version_affected(package.version, a.affected_ranges, package.ecosystem)
+                for a in advisories
             )
             cases.append((package, expected))
             fixed = [a.fixed_version for a in advisories]
@@ -89,7 +95,10 @@ def _matching_section(
             except InvalidVersion:
                 continue
             patched = Package(
-                package.name, f"{highest.major + 1}.0.0", f"{package.name}==patched"
+                package.name,
+                f"{highest.major + 1}.0.0",
+                f"{package.name}==patched",
+                ecosystem=package.ecosystem,
             )
             cases.append((patched, False))
         label_source = "generated"
