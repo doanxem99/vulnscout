@@ -479,6 +479,85 @@
     color: var(--ink);
   }
 
+  .file-input {
+    width: 100%;
+    color: var(--rail-ink);
+    background: #12181d;
+    border: 1px dashed #46525b;
+    border-radius: 2px;
+    padding: 0.45rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+  }
+
+  .file-input::file-selector-button {
+    margin-right: 0.6rem;
+    border: 1px solid #46525b;
+    background: #1a2228;
+    color: var(--rail-ink);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 0.3rem 0.5rem;
+    cursor: pointer;
+  }
+
+  .file-name {
+    margin: 0.4rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--rail-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .gate-line {
+    margin: 1rem 0 0;
+    border-top: 1px solid var(--rule);
+    padding-top: 0.6rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+  }
+
+  .gate-line.fail { color: var(--stamp); }
+
+  .gate-line.pass { color: var(--ok); }
+
+  .exports {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+  }
+
+  .exports-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-right: 0.3rem;
+  }
+
+  .export-button {
+    min-height: 2.4rem;
+    padding: 0 0.9rem;
+    border: 1px solid var(--action);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--action);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .export-button:hover { background: var(--action); color: #fff; }
+
+  .stamp-ecosystem { color: var(--action); }
+
   .ask {
     margin-top: 2.6rem;
     border-top: 1px solid var(--ink);
@@ -599,11 +678,17 @@
       <p class="brand-name">VulnScout</p>
       <span class="brand-tag">record book</span>
     </div>
-    <p class="rail-lede">Turn a Python dependency list into a ranked action list with a source for every claim.</p>
+    <p class="rail-lede">Turn a dependency list into a ranked action list with a source for every claim.</p>
 
     <form id="scan-form" novalidate>
       <div class="field">
-        <label class="field-label" for="requirements">requirements.txt</label>
+        <label class="field-label" for="dependency-file">Dependency file</label>
+        <input type="file" id="dependency-file" accept=".txt,.toml,.lock,.json,.sum" class="file-input">
+        <p class="file-name" id="file-name">Pasted text, no file</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="requirements">Dependency text</label>
         <textarea id="requirements" name="requirements" spellcheck="false" autocapitalize="off" autocomplete="off">requests==2.25.0
 pyyaml==5.3.1
 jinja2==2.11.2
@@ -645,6 +730,18 @@ pyspark==2.4.0</textarea>
         </select>
       </div>
 
+      <div class="field">
+        <label class="field-label" for="fail-on">Fail the build on</label>
+        <select id="fail-on">
+          <option value="">No gate</option>
+          <option value="kev">Known exploited (KEV)</option>
+          <option value="critical">Critical</option>
+          <option value="high">High and above</option>
+          <option value="medium">Medium and above</option>
+          <option value="any">Any finding</option>
+        </select>
+      </div>
+
       <button type="submit" class="scan-button" id="scan-button">Scan dependencies</button>
       <p class="hint">Advisory data lives in local SQLite. Refresh it with <code>vulnscout sync -r requirements.txt --kev</code>.</p>
       <p class="rail-status" id="rail-status">Ready. Local mode, no network.</p>
@@ -655,6 +752,14 @@ pyspark==2.4.0</textarea>
     <div class="main-head">
       <h1 id="results-heading" tabindex="-1">Dependency review</h1>
       <p class="record-summary" id="record-summary" aria-live="polite">No scan yet</p>
+    </div>
+
+    <p class="gate-line" id="gate-status" aria-live="polite" hidden></p>
+
+    <div class="exports" id="exports" hidden>
+      <span class="exports-label">Download SBOM</span>
+      <button type="button" class="export-button" data-format="cyclonedx">CycloneDX</button>
+      <button type="button" class="export-button" data-format="spdx">SPDX</button>
     </div>
 
     <div id="error" class="error" role="alert"></div>
@@ -670,6 +775,8 @@ pyspark==2.4.0</textarea>
       <ul id="no-match-list"></ul>
     </section>
 
+    <p class="empty" id="not-checked" hidden></p>
+
     <section class="ask" aria-labelledby="ask-heading">
       <h2 class="section-heading" id="ask-heading">Ask about these findings</h2>
       <form id="ask-form" class="ask-row">
@@ -682,7 +789,7 @@ pyspark==2.4.0</textarea>
 
     <footer class="limits">
       <strong>Limits</strong>
-      Version 1 covers Python packages only. No match means no published vulnerability as of the last data update, not that the software is safe. VulnScout supports a security review and does not replace one.
+      Version 1 covers Python, npm and Go. No match means no published vulnerability as of the last data update, not that the software is safe. VulnScout supports a security review and does not replace one.
     </footer>
   </main>
 </div>
@@ -706,9 +813,17 @@ pyspark==2.4.0</textarea>
   var answerBox = $("answer");
   var askButton = $("ask-button");
   var heading = $("results-heading");
+  var fileInput = $("dependency-file");
+  var fileName = $("file-name");
+  var failOn = $("fail-on");
+  var gateStatus = $("gate-status");
+  var exportsBox = $("exports");
+  var notChecked = $("not-checked");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var lastScan = null;
   var scannedRequirements = "";
+  var scannedFilename = null;
+  var currentFilename = null;
   var providerLabel = "the configured provider";
 
   function mode() {
@@ -729,6 +844,26 @@ pyspark==2.4.0</textarea>
     input.addEventListener("change", syncMode);
   });
   onlineOptIn.addEventListener("change", syncMode);
+
+  fileInput.addEventListener("change", function (event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+    file.text().then(function (content) {
+      $("requirements").value = content;
+      currentFilename = file.name;
+      fileName.textContent = file.name;
+      summary.textContent = "File loaded, not scanned";
+      errorBox.textContent = "";
+    });
+  });
+
+  $("requirements").addEventListener("input", function () {
+    if (fileInput.value) {
+      fileInput.value = "";
+    }
+    currentFilename = null;
+    fileName.textContent = "Pasted text, no file";
+  });
 
   fetch("/health")
     .then(function (response) { return response.json(); })
@@ -788,6 +923,9 @@ pyspark==2.4.0</textarea>
     var top = el("div", "record-top");
     top.appendChild(el("span", "pkg", finding.package));
     top.appendChild(el("span", "ver", finding.version));
+    if (finding.ecosystem && finding.ecosystem !== "PyPI") {
+      top.appendChild(stamp(String(finding.ecosystem).toLowerCase(), "ecosystem"));
+    }
     top.appendChild(stamp(finding.advisory.severity, finding.advisory.severity));
     if (finding.in_kev) top.appendChild(stamp("known exploited", "kev"));
     body.appendChild(top);
@@ -833,6 +971,24 @@ pyspark==2.4.0</textarea>
       document.createTextNode(exploited === 1 ? " exploited stamp" : " exploited stamps")
     );
 
+    var gate = data.gate;
+    gateStatus.hidden = !gate;
+    if (gate) {
+      gateStatus.className = "gate-line " + (gate.failed ? "fail" : "pass");
+      gateStatus.textContent = gate.failed
+        ? "Gate " + gate.level + ": fails, " + gate.count + " finding(s) at or above"
+        : "Gate " + gate.level + ": passes";
+    }
+    exportsBox.hidden = false;
+
+    if (data.not_checked && data.not_checked.length) {
+      notChecked.hidden = false;
+      notChecked.textContent = "Not checked: " + data.not_checked.join("; ");
+    } else {
+      notChecked.hidden = true;
+      notChecked.textContent = "";
+    }
+
     if (!counts) {
       emptyState.hidden = false;
       emptyState.textContent = "No published advisories matched these pins. That is not proof they are safe; refresh the local data and rescan before release.";
@@ -875,11 +1031,14 @@ pyspark==2.4.0</textarea>
     summary.textContent = "Scanning";
     var payload = {
       requirements_text: $("requirements").value,
+      filename: currentFilename,
       mode: mode(),
       online_opt_in: onlineOptIn.checked,
-      compression_level: parseInt($("compression").value, 10)
+      compression_level: parseInt($("compression").value, 10),
+      fail_on: failOn.value || null
     };
     scannedRequirements = payload.requirements_text;
+    scannedFilename = payload.filename;
     fetch("/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -962,6 +1121,56 @@ pyspark==2.4.0</textarea>
       .then(function () {
         askButton.disabled = false;
       });
+  });
+
+  document.querySelectorAll(".export-button").forEach(function (buttonNode) {
+    buttonNode.addEventListener("click", function () {
+      if (!lastScan) {
+        errorBox.textContent = "Run a scan before downloading an SBOM.";
+        return;
+      }
+      var format = buttonNode.getAttribute("data-format");
+      buttonNode.disabled = true;
+      fetch("/sbom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requirements_text: scannedRequirements,
+          filename: scannedFilename,
+          format: format
+        })
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            return response.json().then(function (body) {
+              throw new Error(body.detail || "SBOM failed with HTTP " + response.status);
+            });
+          }
+          return format === "cyclonedx"
+            ? response.json().then(function (doc) { return JSON.stringify(doc, null, 2); })
+            : response.text();
+        })
+        .then(function (content) {
+          var blob = new Blob([content], {
+            type: format === "cyclonedx" ? "application/json" : "text/plain"
+          });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download =
+            format === "cyclonedx" ? "vulnscout-sbom.cdx.json" : "vulnscout-sbom.spdx";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+        })
+        .catch(function (error) {
+          errorBox.textContent = error.message;
+        })
+        .then(function () {
+          buttonNode.disabled = false;
+        });
+    });
   });
 
   syncMode();

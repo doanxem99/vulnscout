@@ -129,13 +129,19 @@ vulnscout mode local                          # back to offline
 
 ## API
 
-- `GET /health` returns status and the current mode.
-- `POST /scan` takes `{"requirements_text": "requests==2.25.0", "mode": "local"}` and returns
-  ranked findings, explanations, packages with no published advisory, and the limits notice.
-- `POST /ask` takes a question and the same dependency text and returns a cited answer.
-- `GET /` serves the dashboard.
+- `GET /health` returns status, the current mode, and the online provider label.
+- `POST /scan` takes `{"requirements_text": "...", "filename": "package-lock.json",
+  "fail_on": "high"}`. `filename` selects the parser (requirements, package-lock.json,
+  go.sum); `fail_on` adds a `gate` object. The response carries findings, explanations,
+  `no_match`, `not_checked`, and the limits notice.
+- `POST /ask` takes a question, the dependency text, and the same optional filename, and
+  returns a cited answer.
+- `POST /sbom` takes the same text plus `{"format": "cyclonedx" | "spdx"}` and returns the
+  document. It matches and ranks only and never calls a model.
+- `GET /` serves the dashboard, which has a file picker, the gate selector, and SBOM
+  download buttons.
 
-Online mode returns HTTP 400 unless the request opts in and a DeepSeek key is configured.
+Online mode returns HTTP 400 unless the request opts in and an API key is configured.
 
 ## Self-measurement
 

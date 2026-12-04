@@ -7,21 +7,26 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient
 from vulnscout.osv_store import OSVStore
-from vulnscout.parsing import RequirementParseError
+from vulnscout.parsing import RequirementParseError, parse_requirements_text
 from vulnscout.pipeline import (
     LIMITS_NOTICE,
-    ask_text,
+    ask_packages,
     explanation_dict,
     finding_dict,
-    scan_text,
+    gate_failures,
+    scan_packages,
 )
+from vulnscout.ranking import rank_findings
+from vulnscout.sbom import cyclonedx_json, spdx_text
+from vulnscout.sources import LoadedSource, SourceError, load_dependencies_text
+from vulnscout import __version__
 
 DASHBOARD = Path(__file__).parent / "dashboard" / "static" / "index.html"
 
@@ -33,16 +38,25 @@ LOCAL_NOTICE = (
 
 class ScanRequest(BaseModel):
     requirements_text: str
+    filename: str | None = None
     mode: Literal["local", "online"] | None = None
     online_opt_in: bool = False
     compression_level: Literal[0, 1, 2] | None = None
+    fail_on: Literal["kev", "critical", "high", "medium", "any"] | None = None
 
 
 class AskRequest(BaseModel):
     question: str
     requirements_text: str
+    filename: str | None = None
     mode: Literal["local", "online"] | None = None
     online_opt_in: bool = False
+
+
+class SbomRequest(BaseModel):
+    requirements_text: str
+    filename: str | None = None
+    format: Literal["cyclonedx", "spdx"] = "cyclonedx"
 
 
 def _request_settings(base: Settings, mode: str | None, opt_in: bool) -> Settings:
@@ -80,6 +94,12 @@ def _guard_online(settings: Settings) -> None:
                 "Only the question and the matched advisories are sent."
             ),
         )
+
+
+def _source_for(text: str, filename: str | None) -> LoadedSource:
+    if filename:
+        return load_dependencies_text(text, filename)
+    return LoadedSource(parse_requirements_text(text, allow_includes=False), "requirements")
 
 
 def create_app(
@@ -121,8 +141,9 @@ def create_app(
         )
         cache = ResponseCache(settings.db_path)
         try:
-            result = scan_text(
-                request.requirements_text,
+            source = _source_for(request.requirements_text, request.filename)
+            result = scan_packages(
+                source.packages,
                 store,
                 client=client,
                 cache=cache,
@@ -131,15 +152,25 @@ def create_app(
                     if request.compression_level is not None
                     else resolved.compression_level
                 ),
-                allow_includes=False,
             )
-        except RequirementParseError as exc:
+        except (RequirementParseError, SourceError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         explanations = result.explanations
+        gate = None
+        if request.fail_on:
+            failures = gate_failures(result.findings, request.fail_on)
+            gate = {
+                "level": request.fail_on,
+                "failed": bool(failures),
+                "count": len(failures),
+            }
         return {
             "mode": resolved.mode,
             "notice": _online_notice(resolved) if resolved.is_online else LOCAL_NOTICE,
             "limits_notice": LIMITS_NOTICE,
+            "source_kind": source.kind,
+            "not_checked": list(source.skipped),
+            "gate": gate,
             "packages": [
                 {
                     "name": p.name,
@@ -167,15 +198,15 @@ def create_app(
             else LLMClient(resolved)
         )
         try:
-            answer = ask_text(
+            source = _source_for(request.requirements_text, request.filename)
+            answer = ask_packages(
                 request.question,
-                request.requirements_text,
+                source.packages,
                 store,
                 client,
                 cache=ResponseCache(settings.db_path),
-                allow_includes=False,
             )
-        except RequirementParseError as exc:
+        except (RequirementParseError, SourceError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {
             "question": answer.question,
@@ -186,5 +217,18 @@ def create_app(
             "cached": answer.cached,
             "mode": resolved.mode,
         }
+
+    @app.post("/sbom")
+    def sbom(request: SbomRequest):
+        try:
+            source = _source_for(request.requirements_text, request.filename)
+        except (RequirementParseError, SourceError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        result = scan_packages(source.packages, store, client=None, explain=False)
+        if request.format == "cyclonedx":
+            return JSONResponse(cyclonedx_json(result, __version__))
+        return PlainTextResponse(
+            spdx_text(result, __version__), media_type="text/plain; charset=utf-8"
+        )
 
     return app

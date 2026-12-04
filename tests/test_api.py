@@ -139,6 +139,24 @@ def test_api_rejects_online_mode_without_api_key(tmp_path: Path):
     assert "DEEPSEEK_API_KEY" in response.json()["detail"]
 
 
+def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    page = TestClient(app).get("/").text
+    for token in (
+        'id="dependency-file"',
+        'id="fail-on"',
+        'id="gate-status"',
+        'id="exports"',
+        'data-format="cyclonedx"',
+        'data-format="spdx"',
+        'fetch("/sbom"',
+        "filename: currentFilename",
+        "fail_on: failOn.value",
+        "not_checked",
+    ):
+        assert token in page
+
+
 def test_api_ask_answers_with_citations(tmp_path: Path):
     app, _ = _app(tmp_path)
     client = TestClient(app)
@@ -150,6 +168,90 @@ def test_api_ask_answers_with_citations(tmp_path: Path):
     assert data["citations"]
     assert data["matched_finding_ids"]
     assert data["answer"]
+
+
+def _multi_app(tmp_path: Path):
+    from vulnscout.models import Package as Pkg
+
+    store = OSVStore(tmp_path / "multi-api.db")
+    store.init_db()
+    data = json.loads(
+        (FIXTURES / "sources" / "osv_npm_go.json").read_text(encoding="utf-8")
+    )
+    packages = [
+        Pkg("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+        Pkg("golang.org/x/text", "v0.3.6", "x", ecosystem="Go"),
+    ]
+    store.upsert_advisories_from_osv_batch(packages, data)
+    settings = Settings(mode="local", db_path=tmp_path / "multi-api.db")
+    return create_app(settings, store=store, llm_client=PromptAwareClient(settings))
+
+
+def test_api_scans_npm_lockfile_with_gate(tmp_path: Path):
+    client = TestClient(_multi_app(tmp_path))
+    text = (FIXTURES / "sources" / "package-lock.v3.json").read_text(encoding="utf-8")
+    response = client.post(
+        "/scan",
+        json={
+            "requirements_text": text,
+            "filename": "package-lock.json",
+            "fail_on": "high",
+            "compression_level": 2,
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["source_kind"] == "package-lock.json"
+    assert data["gate"]["level"] == "high"
+    assert data["gate"]["failed"] is True
+    assert data["gate"]["count"] >= 1
+    assert any("demo-workspace" in item for item in data["not_checked"])
+    npm_findings = [f for f in data["findings"] if f["ecosystem"] == "npm"]
+    assert npm_findings and npm_findings[0]["package"] == "lodash"
+
+
+def test_api_scans_go_sum(tmp_path: Path):
+    client = TestClient(_multi_app(tmp_path))
+    text = (FIXTURES / "sources" / "go.sum").read_text(encoding="utf-8")
+    data = client.post(
+        "/scan", json={"requirements_text": text, "filename": "go.sum"}
+    ).json()
+    assert data["source_kind"] == "go.sum"
+    go_findings = [f for f in data["findings"] if f["ecosystem"] == "Go"]
+    assert go_findings and go_findings[0]["package"] == "golang.org/x/text"
+
+
+def test_api_sbom_cyclonedx_and_spdx(tmp_path: Path):
+    client = TestClient(_multi_app(tmp_path))
+    text = (FIXTURES / "sources" / "package-lock.v3.json").read_text(encoding="utf-8")
+
+    cdx = client.post(
+        "/sbom",
+        json={"requirements_text": text, "filename": "package-lock.json", "format": "cyclonedx"},
+    )
+    assert cdx.status_code == 200
+    assert cdx.headers["content-type"].startswith("application/json")
+    document = cdx.json()
+    assert document["bomFormat"] == "CycloneDX"
+    assert any(component["purl"].startswith("pkg:npm/") for component in document["components"])
+    assert document["vulnerabilities"]
+
+    spdx = client.post(
+        "/sbom",
+        json={"requirements_text": text, "filename": "package-lock.json", "format": "spdx"},
+    )
+    assert spdx.status_code == 200
+    assert spdx.headers["content-type"].startswith("text/plain")
+    assert spdx.text.startswith("SPDXVersion: SPDX-2.3")
+    assert "pkg:npm/" in spdx.text
+
+
+def test_api_sbom_rejects_unknown_format(tmp_path: Path):
+    client = TestClient(_multi_app(tmp_path))
+    response = client.post(
+        "/sbom", json={"requirements_text": "attrs==24.1.0", "format": "purple"}
+    )
+    assert response.status_code == 422
 
 
 def test_api_ask_refuses_without_findings(tmp_path: Path):

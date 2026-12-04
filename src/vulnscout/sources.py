@@ -16,7 +16,7 @@ from packaging.version import InvalidVersion, Version
 
 from vulnscout.matching import parse_semver
 from vulnscout.models import Package, normalize_name
-from vulnscout.parsing import parse_requirements
+from vulnscout.parsing import parse_requirements, parse_requirements_text
 
 INSTALLED_ENV = "installed environment"
 
@@ -295,8 +295,9 @@ def _load_pipfile_lock(path: Path) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), skipped
 
 
-def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
-    document = _read_json(path)
+def _package_lock_from_document(
+    document: dict, path: str
+) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     skipped: list[str] = []
     nodes = document.get("packages")
@@ -345,13 +346,10 @@ def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
-def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
+def _go_sum_from_text(text: str, path: str) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     skipped: list[str] = []
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
-        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    lines = text.splitlines()
     for raw in lines:
         line = raw.strip()
         if not line:
@@ -375,6 +373,38 @@ def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
             )
         )
     return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
+    return _package_lock_from_document(_read_json(path), str(path))
+
+
+def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    return _go_sum_from_text(text, str(path))
+
+
+def load_dependencies_text(
+    content: str, filename: str = "requirements.txt"
+) -> LoadedSource:
+    name = filename.lower()
+    if name.startswith("package-lock") and name.endswith(".json"):
+        try:
+            document = json.loads(content)
+        except ValueError as exc:
+            raise SourceError(f"{filename}: cannot read JSON: {exc}") from exc
+        if not isinstance(document, dict):
+            raise SourceError(f"{filename}: expected a JSON object")
+        packages, skipped = _package_lock_from_document(document, filename)
+        return LoadedSource(packages, "package-lock.json", None, tuple(skipped))
+    if name == "go.sum":
+        packages, skipped = _go_sum_from_text(content, filename)
+        return LoadedSource(packages, "go.sum", None, tuple(skipped))
+    packages = parse_requirements_text(content, allow_includes=False)
+    return LoadedSource(packages, "requirements", None)
 
 
 def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:

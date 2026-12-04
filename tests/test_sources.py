@@ -18,6 +18,36 @@ def fake(versions: dict[str, str]):
     return lambda name: versions.get(name)
 
 
+def test_load_dependencies_text_for_npm_go_and_requirements():
+    from vulnscout.sources import load_dependencies_text
+
+    lock_text = (FIXTURES / "package-lock.v3.json").read_text(encoding="utf-8")
+    npm = load_dependencies_text(lock_text, "package-lock.json")
+    assert npm.kind == "package-lock.json"
+    assert any(p.name == "lodash" and p.ecosystem == "npm" for p in npm.packages)
+    assert npm.skipped
+
+    go_text = (FIXTURES / "go.sum").read_text(encoding="utf-8")
+    go = load_dependencies_text(go_text, "go.sum")
+    assert go.kind == "go.sum"
+    assert any(p.name == "golang.org/x/text" for p in go.packages)
+
+    requirements = load_dependencies_text("requests==2.25.0\n")
+    assert requirements.kind == "requirements"
+    assert requirements.packages[0].ecosystem == "PyPI"
+
+    junk = load_dependencies_text("not a go line\n", "go.sum")
+    assert junk.packages == []
+    assert junk.skipped
+
+
+def test_load_dependencies_text_rejects_bad_npm_json():
+    from vulnscout.sources import SourceError, load_dependencies_text
+
+    with pytest.raises(SourceError, match="cannot read JSON"):
+        load_dependencies_text("{bad", "package-lock.json")
+
+
 def test_load_package_lock_v3_and_v1():
     v3 = load_dependencies(FIXTURES / "package-lock.v3.json")
     assert v3.kind == "package-lock.json"
