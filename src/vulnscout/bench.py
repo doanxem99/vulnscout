@@ -95,7 +95,10 @@ def _matching_section(
             except InvalidVersion:
                 continue
             patched = Package(
-                package.name, f"{highest.major + 1}.0.0", f"{package.name}==patched"
+                package.name,
+                f"{highest.major + 1}.0.0",
+                f"{package.name}==patched",
+                ecosystem=package.ecosystem,
             )
             cases.append((patched, False))
         label_source = "generated"

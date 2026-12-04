@@ -14,5 +14,6 @@ Log:
 - [4] act: go.sum parser, /go.mod dedupe, case-preserving names, pseudo-versions | observe: included in the 22 | check: green
 - [5] act: pkg:npm and pkg:golang purls with ecosystem keys | observe: tests/test_sbom.py 8 passed | check: green
 - [6] act: neutral prompts, pipeline/API/CLI ecosystem fields, README, 0.4.0 | observe: full suite 153 passed; live npm 4 findings, Go 27 findings, purls correct | check: green
-Stop reason:
+- [7] act: review fixes (go.sum /go.mod retention, strict SemVer, invalid-version guard, unbounded npm v1 walk, purl + encoding and lowercased Go paths, bench ecosystem, non-object entries) | observe: 154 passed; live scans unchanged | check: green
+Stop reason: build loop complete; review folded
 Degraded: none

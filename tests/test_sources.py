@@ -25,6 +25,7 @@ def test_load_package_lock_v3_and_v1():
     assert ("lodash", "4.17.20", "npm") in triples
     assert ("left-pad", "1.3.0", "npm") in triples
     assert ("@types/node", "20.11.0", "npm") in triples
+    assert ("@babel/core", "7.24.0", "npm") in triples
     assert all(p.ecosystem == "npm" for p in v3.packages)
     assert any("demo-workspace" in item for item in v3.skipped)
 
@@ -34,6 +35,7 @@ def test_load_package_lock_v3_and_v1():
     assert ("lodash", "4.17.20", "npm") in nested
     assert ("left-pad", "1.3.0", "npm") in nested
     assert ("graceful-fs", "4.2.4", "npm") in nested
+    assert ("minimist", "1.2.5", "npm") in nested
 
 
 def test_load_go_sum():
@@ -43,6 +45,7 @@ def test_load_go_sum():
     assert ("github.com/BurntSushi/toml", "v1.3.2", "Go") in triples
     assert ("golang.org/x/text", "v0.3.6", "Go") in triples
     assert ("golang.org/x/crypto", "v0.0.0-20231012003039-104605ab7028", "Go") in triples
+    assert ("github.com/only-go-mod", "v1.1.0", "Go") in triples
     assert len(loaded.skipped) == 1
     assert "example.com/bad" in loaded.skipped[0]
 

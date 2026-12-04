@@ -26,6 +26,12 @@ def parse_semver(version_str: str, allow_v_prefix: bool = False) -> tuple | None
     if not match:
         return None
     pre = tuple(match["pre"].split(".")) if match["pre"] else ()
+    build = tuple(match["build"].split(".")) if match["build"] else ()
+    for token in (*pre, *build):
+        if not token:
+            return None
+        if token.isdigit() and len(token) > 1 and token.startswith("0"):
+            return None
     return (int(match["major"]), int(match["minor"]), int(match["patch"]), pre)
 
 
@@ -86,9 +92,21 @@ def fixed_version_for(
     return ordered[0]
 
 
+def _valid_version(version: str, ecosystem: str) -> bool:
+    if ecosystem == "PyPI":
+        try:
+            Version(version)
+        except InvalidVersion:
+            return False
+        return True
+    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
+
+
 def is_version_affected(
     version_str: str, ranges: tuple[AffectedRange, ...], ecosystem: str = "PyPI"
 ) -> bool:
+    if not _valid_version(version_str, ecosystem):
+        return False
     for item in ranges:
         introduced = item.introduced
         if introduced in (None, "", "0"):

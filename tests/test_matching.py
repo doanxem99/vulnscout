@@ -28,6 +28,12 @@ def test_semver_matching_npm_and_go():
     assert is_version_affected("v0.0.0-20200101000000-abcdef", go_range, ecosystem="Go") is True
     assert is_version_affected("v2.4.0+incompatible", go_range, ecosystem="Go") is False
     assert is_version_affected("not-a-semver", go_range, ecosystem="Go") is False
+    open_range = (AffectedRange(introduced="0"),)
+    assert is_version_affected("not-a-semver", open_range, ecosystem="Go") is False
+    assert parse_semver("v2.4.0+incompatible", allow_v_prefix=True) == parse_semver("2.4.0")
+    assert parse_semver("1.0.0-alpha..1") is None
+    assert parse_semver("1.0.0-01") is None
+    assert parse_semver("1.0.0+.") is None
     assert parse_semver("v1.2.3", allow_v_prefix=True) == parse_semver("1.2.3")
     assert parse_semver("1.2") is None
 

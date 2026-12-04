@@ -302,9 +302,10 @@ def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
     nodes = document.get("packages")
     if isinstance(nodes, dict):
         for key, entry in nodes.items():
-            if not isinstance(entry, dict):
-                continue
             if key == "":
+                continue
+            if not isinstance(entry, dict):
+                skipped.append(f"{key} ({path}: unsupported entry)")
                 continue
             label = str(entry.get("name") or key.rsplit("node_modules/", 1)[-1])
             if entry.get("link") or "node_modules/" not in key:
@@ -318,10 +319,12 @@ def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
             packages.append(Package(name, version, f"{label}@{version}", ecosystem="npm"))
     dependencies = document.get("dependencies")
     if isinstance(dependencies, dict) and not isinstance(nodes, dict):
-
-        def walk(mapping: dict, depth: int) -> None:
+        stack: list[dict] = [dependencies]
+        while stack:
+            mapping = stack.pop()
             for raw_name, entry in mapping.items():
                 if not isinstance(entry, dict):
+                    skipped.append(f"{raw_name} ({path}: unsupported entry)")
                     continue
                 label = str(raw_name)
                 version = str(entry.get("version", ""))
@@ -335,13 +338,11 @@ def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
                         Package(name, version, f"{label}@{version}", ecosystem="npm")
                     )
                 nested = entry.get("dependencies")
-                if isinstance(nested, dict) and depth < 20:
-                    walk(nested, depth + 1)
-
-        walk(dependencies, 0)
+                if isinstance(nested, dict):
+                    stack.append(nested)
     if not packages and not skipped:
         raise SourceError(f"{path}: no npm packages found")
-    return _dedupe(packages), skipped
+    return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
 def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
@@ -361,7 +362,7 @@ def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
             continue
         module, version = parts[0], parts[1]
         if version.endswith("/go.mod"):
-            continue
+            version = version[: -len("/go.mod")]
         if parse_semver(version, allow_v_prefix=True) is None:
             skipped.append(f"{module} ({path}: non-SemVer version {version!r})")
             continue
@@ -373,7 +374,7 @@ def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
                 ecosystem="Go",
             )
         )
-    return _dedupe(packages), skipped
+    return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
 def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:

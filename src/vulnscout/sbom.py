@@ -27,9 +27,9 @@ _PURL_TYPE = {"PyPI": "pypi", "npm": "npm", "Go": "golang"}
 def _purl(package: Package) -> str:
     purl_type = _PURL_TYPE.get(package.ecosystem, package.ecosystem.lower())
     safe_name = "/.-_" if package.ecosystem in ("npm", "Go") else ".-_"
-    safe_version = ".-_+" if package.ecosystem in ("npm", "Go") else ".-_"
-    name = quote(package.name, safe=safe_name)
-    version = quote(package.version, safe=safe_version)
+    name_value = package.name.lower() if package.ecosystem == "Go" else package.name
+    name = quote(name_value, safe=safe_name)
+    version = quote(package.version, safe=".-_")
     return f"pkg:{purl_type}/{name}@{version}"
 
 

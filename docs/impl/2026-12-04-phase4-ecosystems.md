@@ -42,3 +42,4 @@ Goal: VulnScout scans npm `package-lock.json` and Go `go.sum`, matches OSV npm a
 ## Deviations
 
 - Fixtures use lodash `4.17.20` and `golang.org/x/text v0.3.6` captured from OSV, rather than the plan's illustrative `4.17.15`/`v0.3.7`.
+- Review round (kimi-k3.1-pro, 10 findings, 0 P0, 1 P1): `/go.mod`-only go.sum lines now keep their module version instead of being dropped; invalid installed versions no longer match open-ended ranges; SemVer rejects empty and leading-zero identifiers; npm v1 traversal is unbounded and reports non-object entries; purls percent-encode `+` and lowercase Go paths; benchmark patched cases inherit the ecosystem. 154 tests pass.
