@@ -1,0 +1,755 @@
+{
+ "results": [
+  {
+   "vulns": [
+    {
+     "id": "GHSA-29mw-wpgm-hmr9",
+     "summary": "Regular Expression Denial of Service (ReDoS) in lodash",
+     "details": "All versions of package lodash prior to 4.17.21 are vulnerable to Regular Expression Denial of Service (ReDoS) via the `toNumber`, `trim` and `trimEnd` functions. \n\nSteps to reproduce (provided by reporter Liyuan Chen):\n```js\nvar lo = require('lodash');\n\nfunction build_blank(n) {\n    var ret = \"1\"\n    for (var i = 0; i < n; i++) {\n        ret += \" \"\n    }\n    return ret + \"1\";\n}\nvar s = build_blank(50000) var time0 = Date.now();\nlo.trim(s) \nvar time_cost0 = Date.now() - time0;\nconsole.log(\"time_cost0: \" + time_cost0);\nvar time1 = Date.now();\nlo.toNumber(s) var time_cost1 = Date.now() - time1;\nconsole.log(\"time_cost1: \" + time_cost1);\nvar time2 = Date.now();\nlo.trimEnd(s);\nvar time_cost2 = Date.now() - time2;\nconsole.log(\"time_cost2: \" + time_cost2);\n```",
+     "aliases": [
+      "CVE-2020-28500"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-28500"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/github/advisory-database/pull/6139"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/pull/5065"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "lodash",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.17.21"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-es",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.17.21"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.trimend",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "last_affected": "4.5.1"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.trim",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "last_affected": "4.5.1"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-35jh-r3h4-6jhm",
+     "summary": "Command Injection in lodash",
+     "details": "`lodash` versions prior to 4.17.21 are vulnerable to Command Injection via the template function.",
+     "aliases": [
+      "CVE-2021-23337"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-23337"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/commit/3469357cff396a26c363f8c1b5a91dde28ba4b1c"
+      },
+      {
+       "type": "WEB",
+       "url": "https://www.oracle.com/security-alerts/cpuoct2021.html"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "lodash",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "4.17.21"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-es",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "4.17.21"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.template",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "last_affected": "4.5.0"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-template",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "last_affected": "1.0.0"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-r5fr-rjxr-66jc",
+     "summary": "lodash vulnerable to Code Injection via `_.template` imports key names",
+     "details": "### Impact\n\nThe fix for [CVE-2021-23337](https://github.com/advisories/GHSA-35jh-r3h4-6jhm) added validation for the `variable` option in `_.template` but did not apply the same validation to `options.imports` key names. Both paths flow into the same `Function()` constructor sink.\n\nWhen an application passes untrusted input as `options.imports` key names, an attacker can inject default-parameter expressions that execute arbitrary code at template compilation time.\n\nAdditionally, `_.template` uses `assignInWith` to merge imports, which enumerates inherited properties via `for..in`. If `Object.prototype` has been polluted by any other vector, the polluted keys are copied into the imports object and passed to `Function()`.\n\n### Patches\n\nUsers should upgrade to version 4.18.0.\n\nThe fix applies two changes:\n1. Validate `importsKeys` against the existing `reForbiddenIdentifierChars` regex (same check already used for the `variable` option)\n2. Replace `assignInWith` with `assignWith` when merging imports, so only own properties are enumerated\n\n### Workarounds\n\nDo not pass untrusted input as key names in `options.imports`. Only use developer-controlled, static key names.",
+     "aliases": [
+      "CVE-2026-4800"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/security/advisories/GHSA-r5fr-rjxr-66jc"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-4800"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/commit/3469357cff396a26c363f8c1b5a91dde28ba4b1c"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "lodash",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-es",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-amd",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.template",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-xxjr-mmjv-4gpg",
+     "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+     "details": "### Impact\n\nThe `_.unset`, `_.omit`, and `_.pullAt` functions are vulnerable to prototype pollution. An attacker can pass crafted paths which cause Lodash to delete methods from global prototypes.\n\nThe issue permits deletion of properties but does not allow overwriting their original behavior.\n\n### Patches\n\nThe issue is patched from 4.17.23 to 4.18.0 depending on the package: `lodash`, `lodash-es`, and `lodash-amd` in 4.17.23, and the standalone `lodash.unset` and `lodash.omit` packages in 4.18.0.\n\n### Workarounds\n\nNone. Upgrade to the patched version.",
+     "aliases": [
+      "CVE-2025-13465"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L"
+      },
+      {
+       "type": "CVSS_V4",
+       "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:H/SI:H/SA:H/E:P"
+      }
+     ],
+     "database_specific": {
+      "severity": "MODERATE"
+     },
+     "references": [
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/security/advisories/GHSA-xxjr-mmjv-4gpg"
+      },
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-13465"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/lodash/lodash/commit/edadd452146f7e4bad4ea684e955708931d84d81"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "lodash",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.17.23"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-amd",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.17.23"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash-es",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.17.23"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.omit",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "package": {
+        "name": "lodash.unset",
+        "ecosystem": "npm"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "4.0.0"
+          },
+          {
+           "fixed": "4.18.0"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "vulns": [
+    {
+     "id": "GHSA-69ch-w2m2-3vjp",
+     "summary": "golang.org/x/text/language Denial of service via crafted Accept-Language header",
+     "details": "The BCP 47 tag parser has quadratic time complexity due to inherent aspects of its design. Since the parser is, by design, exposed to untrusted user input, this can be leveraged to force a program to consume significant time parsing Accept-Language headers. The parser cannot be easily rewritten to fix this behavior for various reasons. Instead the solution implemented in this CL is to limit the total complexity of tags passed into ParseAcceptLanguage by limiting the number of dashes in the string to 1000. This should be more than enough for the majority of real world use cases, where the number of tags being sent is likely to be in the single digits.\n\n### Specific Go Packages Affected\ngolang.org/x/text/language",
+     "aliases": [
+      "CVE-2022-32149",
+      "GO-2022-1059"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-32149"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/golang/go/issues/56152"
+      },
+      {
+       "type": "WEB",
+       "url": "https://github.com/golang/text/commit/434eadcdbc3b0256971992e8c70027278364c72c"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.3.8"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GHSA-ppp9-7jff-5vj2",
+     "summary": "golang.org/x/text/language Out-of-bounds Read vulnerability",
+     "details": "golang.org/x/text/language in golang.org/x/text before 0.3.7 can panic with an out-of-bounds read during BCP 47 language tag parsing. Index calculation is mishandled. If parsing untrusted user input, this can be used as a vector for a denial-of-service attack.",
+     "aliases": [
+      "CVE-2021-38561",
+      "GO-2021-0113"
+     ],
+     "severity": [
+      {
+       "type": "CVSS_V3",
+       "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+      }
+     ],
+     "database_specific": {
+      "severity": "HIGH"
+     },
+     "references": [
+      {
+       "type": "ADVISORY",
+       "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-38561"
+      },
+      {
+       "type": "WEB",
+       "url": "https://deps.dev/advisory/OSV/GO-2021-0113"
+      },
+      {
+       "type": "WEB",
+       "url": "https://go.dev/cl/340830"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.3.7"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GO-2021-0113",
+     "summary": "Out-of-bounds read in golang.org/x/text/language",
+     "details": "Due to improper index calculation, an incorrectly formatted language tag can cause Parse to panic via an out of bounds read. If Parse is used to process untrusted user inputs, this may be used as a vector for a denial of service attack.",
+     "aliases": [
+      "CVE-2021-38561",
+      "GHSA-ppp9-7jff-5vj2"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "FIX",
+       "url": "https://go.dev/cl/340830"
+      },
+      {
+       "type": "FIX",
+       "url": "https://go.googlesource.com/text/+/383b2e75a7a4198c42f8f87833eefb772868a56f"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.3.7"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GO-2022-1059",
+     "summary": "Denial of service via crafted Accept-Language header in golang.org/x/text/language",
+     "details": "An attacker may cause a denial of service by crafting an Accept-Language header which ParseAcceptLanguage will take significant time to parse.",
+     "aliases": [
+      "CVE-2022-32149",
+      "GHSA-69ch-w2m2-3vjp"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "REPORT",
+       "url": "https://go.dev/issue/56152"
+      },
+      {
+       "type": "FIX",
+       "url": "https://go.dev/cl/442235"
+      },
+      {
+       "type": "WEB",
+       "url": "https://groups.google.com/g/golang-announce/c/-hjNw559_tE/m/KlGTfid5CAAJ"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.3.8"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GO-2026-5970",
+     "summary": "Infinite loop on invalid input in golang.org/x/text",
+     "details": "A norm.Iter can enter an infinite loop when handling input containing invalid UTF-8 bytes.",
+     "aliases": [
+      "CVE-2026-56852"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "REPORT",
+       "url": "https://go.dev/issue/80142"
+      },
+      {
+       "type": "FIX",
+       "url": "https://go.dev/cl/794100"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.39.0"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "GO-2026-6629",
+     "summary": "Panic parsing crafted input in x/text/secure/precis in golang.org/x/text",
+     "details": "The Nickname profile can panic with an out-of-bounds slice error when transforming crafted input into a short destination buffer.",
+     "aliases": [
+      "CVE-2026-56851"
+     ],
+     "severity": [],
+     "database_specific": {
+      "severity": null
+     },
+     "references": [
+      {
+       "type": "FIX",
+       "url": "https://go.dev/cl/793360"
+      },
+      {
+       "type": "REPORT",
+       "url": "https://go.dev/issue/80112"
+      }
+     ],
+     "affected": [
+      {
+       "package": {
+        "name": "golang.org/x/text",
+        "ecosystem": "Go"
+       },
+       "ranges": [
+        {
+         "type": "SEMVER",
+         "events": [
+          {
+           "introduced": "0"
+          },
+          {
+           "fixed": "0.41.0"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

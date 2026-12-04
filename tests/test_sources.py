@@ -18,6 +18,46 @@ def fake(versions: dict[str, str]):
     return lambda name: versions.get(name)
 
 
+def test_load_package_lock_v3_and_v1():
+    v3 = load_dependencies(FIXTURES / "package-lock.v3.json")
+    assert v3.kind == "package-lock.json"
+    triples = [(p.name, p.version, p.ecosystem) for p in v3.packages]
+    assert ("lodash", "4.17.20", "npm") in triples
+    assert ("left-pad", "1.3.0", "npm") in triples
+    assert ("@types/node", "20.11.0", "npm") in triples
+    assert all(p.ecosystem == "npm" for p in v3.packages)
+    assert any("demo-workspace" in item for item in v3.skipped)
+
+    v1 = load_dependencies(FIXTURES / "package-lock.v1.json")
+    assert v1.kind == "package-lock.json"
+    nested = [(p.name, p.version, p.ecosystem) for p in v1.packages]
+    assert ("lodash", "4.17.20", "npm") in nested
+    assert ("left-pad", "1.3.0", "npm") in nested
+    assert ("graceful-fs", "4.2.4", "npm") in nested
+
+
+def test_load_go_sum():
+    loaded = load_dependencies(FIXTURES / "go.sum")
+    assert loaded.kind == "go.sum"
+    triples = [(p.name, p.version, p.ecosystem) for p in loaded.packages]
+    assert ("github.com/BurntSushi/toml", "v1.3.2", "Go") in triples
+    assert ("golang.org/x/text", "v0.3.6", "Go") in triples
+    assert ("golang.org/x/crypto", "v0.0.0-20231012003039-104605ab7028", "Go") in triples
+    assert len(loaded.skipped) == 1
+    assert "example.com/bad" in loaded.skipped[0]
+
+
+def test_dedupe_keeps_same_name_in_different_ecosystems():
+    from vulnscout.models import Package as Pkg
+    from vulnscout.sources import _dedupe
+
+    packages = [
+        Pkg("lodash", "4.17.20", "lodash==4.17.20"),
+        Pkg("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+    ]
+    assert len(_dedupe(packages)) == 2
+
+
 def test_pyproject_pep621_keeps_pins_and_resolves_ranges():
     loaded = load_dependencies(FIXTURES / "pep621" / "pyproject.toml", fake({"anyio": "4.16.0"}))
     assert loaded.kind == "pyproject"

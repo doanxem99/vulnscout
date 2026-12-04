@@ -1,0 +1,6 @@
+github.com/BurntSushi/toml v1.3.2 h1:o7IhLm0Msx3BaB+n3Ag7L8iawinan/77+h/7+I2B5hk=
+github.com/BurntSushi/toml v1.3.2/go.mod h1:CxXYINrC8qIiEnFrOxCa7Jy5BFHlXnUU2pbicEuybxQ=
+golang.org/x/text v0.3.6 h1:zypwCQHv/SG+17/Um+L/ce1rK2C+7bC6qr6+vV3f+wA=
+golang.org/x/text v0.3.6/go.mod h1:u+2+/6+7v6r+6v+6v+6v+6v+6v+6v+6v+6v+6v+6v+4=
+golang.org/x/crypto v0.0.0-20231012003039-104605ab7028 h1:abc=
+example.com/bad vnotsemver h1:xyz=

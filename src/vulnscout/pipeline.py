@@ -16,9 +16,9 @@ from vulnscout.parsing import parse_requirements_text
 from vulnscout.ranking import rank_findings
 
 LIMITS_NOTICE = (
-    "Version 1 covers Python packages only. 'No match' means no published vulnerability "
-    "as of the last data update; it does not mean the software is safe. VulnScout supports "
-    "a security review and does not replace one."
+    "Covers Python (PyPI), npm (package-lock.json) and Go (go.sum) packages. 'No match' "
+    "means no published vulnerability as of the last data update; it does not mean the "
+    "software is safe. VulnScout supports a security review and does not replace one."
 )
 
 GATE_LEVELS = ("kev", "critical", "high", "medium", "any")
@@ -97,9 +97,15 @@ def scan_packages(
             )
             for finding in findings
         ]
-    packages_with_findings = {finding.package.name for finding in findings}
+    packages_with_findings = {
+        (finding.package.ecosystem, finding.package.name) for finding in findings
+    }
     no_match = sorted(
-        {package.name for package in packages if package.name not in packages_with_findings}
+        {
+            package.name
+            for package in packages
+            if (package.ecosystem, package.name) not in packages_with_findings
+        }
     )
     return ScanResult(packages, findings, explanations, no_match)
 
@@ -162,6 +168,7 @@ def finding_dict(finding: Finding, explanation: Explanation | None = None) -> di
         "rank": finding.rank,
         "package": finding.package.name,
         "version": finding.package.version,
+        "ecosystem": finding.package.ecosystem,
         "resolved_from": finding.package.resolved_from,
         "in_kev": finding.in_kev,
         "reasons": list(finding.reasons),

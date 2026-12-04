@@ -12,10 +12,10 @@ from pathlib import Path
 
 from packaging.markers import InvalidMarker, Marker, default_environment
 from packaging.requirements import InvalidRequirement, Requirement
-from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
-from vulnscout.models import Package
+from vulnscout.matching import parse_semver
+from vulnscout.models import Package, normalize_name
 from vulnscout.parsing import parse_requirements
 
 INSTALLED_ENV = "installed environment"
@@ -106,7 +106,7 @@ def _resolve(
     extras: tuple[str, ...] = (),
     markers: str | None = None,
 ) -> Package:
-    display = canonicalize_name(name)
+    display = normalize_name(name, "PyPI")
     exact = _exact_version(constraint, where, display)
     if exact:
         return Package(
@@ -129,10 +129,10 @@ def _resolve(
 
 
 def _dedupe(packages: Iterable[Package]) -> list[Package]:
-    """One entry per name and version. A pinned entry wins over an environment guess."""
-    best: dict[tuple[str, str], Package] = {}
+    """One entry per ecosystem, name and version. A pinned entry wins over a guess."""
+    best: dict[tuple[str, str, str], Package] = {}
     for package in packages:
-        key = (package.name, package.version)
+        key = (package.ecosystem, package.name, package.version)
         current = best.get(key)
         if current is None or (current.resolved_from and not package.resolved_from):
             best[key] = package
@@ -214,7 +214,7 @@ def _load_pyproject(path: Path, resolver) -> tuple[list[Package], list[str]]:
         if not isinstance(section, dict):
             continue
         for name, value in section.items():
-            display = canonicalize_name(str(name))
+            display = normalize_name(str(name), "PyPI")
             if display == "python":
                 continue
             if isinstance(value, str):
@@ -256,7 +256,7 @@ def _load_poetry_lock(path: Path) -> tuple[list[Package], list[str]]:
             continue
         name = entry["name"]
         version = _locked_version(name, entry.get("version", ""), str(path))
-        packages.append(Package(canonicalize_name(name), version, f"{name}=={version}"))
+        packages.append(Package(normalize_name(name, "PyPI"), version, f"{name}=={version}"))
     return _dedupe(packages), []
 
 
@@ -267,7 +267,7 @@ def _load_uv_lock(path: Path) -> tuple[list[Package], list[str]]:
     for entry in document.get("package") or []:
         if not isinstance(entry, dict) or not entry.get("name"):
             continue
-        name = canonicalize_name(entry["name"])
+        name = normalize_name(entry["name"], "PyPI")
         source = entry.get("source") or {}
         if {"editable", "directory", "virtual"} & set(source):
             skipped.append(f"{name} ({path}: local or virtual package)")
@@ -291,7 +291,88 @@ def _load_pipfile_lock(path: Path) -> tuple[list[Package], list[str]]:
                 skipped.append(f"{name} ({path}: no pinned version)")
                 continue
             pinned = _locked_version(name, version[2:], str(path))
-            packages.append(Package(canonicalize_name(name), pinned, f"{name}=={pinned}"))
+            packages.append(Package(normalize_name(name, "PyPI"), pinned, f"{name}=={pinned}"))
+    return _dedupe(packages), skipped
+
+
+def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
+    document = _read_json(path)
+    packages: list[Package] = []
+    skipped: list[str] = []
+    nodes = document.get("packages")
+    if isinstance(nodes, dict):
+        for key, entry in nodes.items():
+            if not isinstance(entry, dict):
+                continue
+            if key == "":
+                continue
+            label = str(entry.get("name") or key.rsplit("node_modules/", 1)[-1])
+            if entry.get("link") or "node_modules/" not in key:
+                skipped.append(f"{label} ({path}: linked or workspace package)")
+                continue
+            version = str(entry.get("version", ""))
+            if parse_semver(version) is None:
+                skipped.append(f"{label} ({path}: missing or non-SemVer version {version!r})")
+                continue
+            name = normalize_name(label, "npm")
+            packages.append(Package(name, version, f"{label}@{version}", ecosystem="npm"))
+    dependencies = document.get("dependencies")
+    if isinstance(dependencies, dict) and not isinstance(nodes, dict):
+
+        def walk(mapping: dict, depth: int) -> None:
+            for raw_name, entry in mapping.items():
+                if not isinstance(entry, dict):
+                    continue
+                label = str(raw_name)
+                version = str(entry.get("version", ""))
+                if parse_semver(version) is None:
+                    skipped.append(
+                        f"{label} ({path}: missing or non-SemVer version {version!r})"
+                    )
+                else:
+                    name = normalize_name(label, "npm")
+                    packages.append(
+                        Package(name, version, f"{label}@{version}", ecosystem="npm")
+                    )
+                nested = entry.get("dependencies")
+                if isinstance(nested, dict) and depth < 20:
+                    walk(nested, depth + 1)
+
+        walk(dependencies, 0)
+    if not packages and not skipped:
+        raise SourceError(f"{path}: no npm packages found")
+    return _dedupe(packages), skipped
+
+
+def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
+    packages: list[Package] = []
+    skipped: list[str] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            skipped.append(f"{line} ({path}: malformed line)")
+            continue
+        module, version = parts[0], parts[1]
+        if version.endswith("/go.mod"):
+            continue
+        if parse_semver(version, allow_v_prefix=True) is None:
+            skipped.append(f"{module} ({path}: non-SemVer version {version!r})")
+            continue
+        packages.append(
+            Package(
+                normalize_name(module, "Go"),
+                version,
+                f"{module} {version}",
+                ecosystem="Go",
+            )
+        )
     return _dedupe(packages), skipped
 
 
@@ -300,6 +381,12 @@ def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:
     if not path.is_file():
         raise SourceError(f"dependency file not found: {path}")
     name = path.name.lower()
+    if name.startswith("package-lock") and name.endswith(".json"):
+        packages, skipped = _load_package_lock(path)
+        return LoadedSource(packages, "package-lock.json", path, tuple(skipped))
+    if name == "go.sum":
+        packages, skipped = _load_go_sum(path)
+        return LoadedSource(packages, "go.sum", path, tuple(skipped))
     parsers = {
         "pyproject.toml": ("pyproject", _load_pyproject),
         "poetry.lock": ("poetry.lock", _load_poetry_lock),
@@ -327,7 +414,7 @@ def scan_installed(distributions=None) -> list[Package]:
             continue
         packages.append(
             Package(
-                canonicalize_name(name),
+                normalize_name(name, "PyPI"),
                 version,
                 f"{name}=={version}",
                 resolved_from=INSTALLED_ENV,

@@ -31,6 +31,69 @@ def test_cvss_v3_base_score():
     assert cvss_v3_base_score("CVSS:3.1/AV:X/AC:L") is None
 
 
+def test_init_db_migrates_legacy_package_index(tmp_path: Path):
+    import sqlite3
+
+    db = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "CREATE TABLE package_index (package_name TEXT NOT NULL, advisory_id TEXT NOT NULL, "
+            "PRIMARY KEY (package_name, advisory_id))"
+        )
+        conn.execute("INSERT INTO package_index VALUES ('flask', 'PYSEC-2023-62')")
+    store = OSVStore(db)
+    store.init_db()
+    store.init_db()
+    with sqlite3.connect(db) as conn:
+        rows = conn.execute(
+            "SELECT ecosystem, package_name, advisory_id FROM package_index"
+        ).fetchall()
+    assert rows == [("PyPI", "flask", "PYSEC-2023-62")]
+
+
+def test_store_indexes_npm_and_go_separately(tmp_path: Path):
+    store = _store(tmp_path)
+    data = json.loads((FIXTURES / "sources" / "osv_npm_go.json").read_text(encoding="utf-8"))
+    packages = [
+        Package("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+        Package("golang.org/x/text", "v0.3.6", "golang.org/x/text v0.3.6", ecosystem="Go"),
+    ]
+    assert store.upsert_advisories_from_osv_batch(packages, data) >= 2
+
+    npm_advisories = store.get_advisories_for_package("LODASH", "npm")
+    assert npm_advisories
+    assert all(a.package_ecosystem == "npm" for a in npm_advisories)
+    assert any(a.id == "GHSA-29mw-wpgm-hmr9" for a in npm_advisories)
+
+    go_advisories = store.get_advisories_for_package("golang.org/x/text", "Go")
+    assert go_advisories
+    assert any(a.id == "GHSA-69ch-w2m2-3vjp" for a in go_advisories)
+
+    assert store.get_advisories_for_package("lodash", "PyPI") == []
+    assert store.get_advisories_for_package("golang.org/x/text", "PyPI") == []
+
+
+def test_sync_sends_each_package_ecosystem(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"results": [{"vulns": []}, {"vulns": []}]})
+
+    packages = [
+        Package("lodash", "4.17.20", "lodash@4.17.20", ecosystem="npm"),
+        Package("golang.org/x/text", "v0.3.6", "x", ecosystem="Go"),
+    ]
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages(packages, client=client)
+    queries = seen["body"]["queries"]
+    assert queries[0]["package"] == {"name": "lodash", "ecosystem": "npm"}
+    assert queries[1]["package"] == {"name": "golang.org/x/text", "ecosystem": "Go"}
+
+
 def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):
     store = _store(tmp_path)
     osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))

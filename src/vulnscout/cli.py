@@ -143,7 +143,12 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     if args.json:
         payload = {
             "packages": [
-                {"name": p.name, "version": p.version, "resolved_from": p.resolved_from}
+                {
+                    "name": p.name,
+                    "version": p.version,
+                    "ecosystem": p.ecosystem,
+                    "resolved_from": p.resolved_from,
+                }
                 for p in result.packages
             ],
             "no_match": result.no_match,
@@ -336,7 +341,7 @@ def _cmd_mode(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vulnscout",
-        description="Turn a Python vulnerability scan into a ranked, source-cited action list.",
+        description="Turn a dependency vulnerability scan into a ranked, source-cited action list.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -344,7 +349,10 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument(
         "-r",
         "--requirements",
-        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+        help=(
+            "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
+            "package-lock.json or go.sum"
+        ),
     )
     sync.add_argument(
         "--installed", action="store_true", help="sync packages installed in this environment"
@@ -357,7 +365,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "-r",
         "--requirements",
-        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+        help=(
+            "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
+            "package-lock.json or go.sum"
+        ),
     )
     scan.add_argument(
         "--installed", action="store_true", help="scan packages installed in this environment"
@@ -379,7 +390,10 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "-r",
         "--requirements",
-        help="requirements.txt, pyproject.toml, poetry.lock, uv.lock or Pipfile.lock",
+        help=(
+            "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
+            "package-lock.json or go.sum"
+        ),
     )
     ask.add_argument(
         "--installed", action="store_true", help="ask about packages installed in this environment"

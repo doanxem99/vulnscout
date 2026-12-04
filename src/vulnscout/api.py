@@ -141,7 +141,12 @@ def create_app(
             "notice": _online_notice(resolved) if resolved.is_online else LOCAL_NOTICE,
             "limits_notice": LIMITS_NOTICE,
             "packages": [
-                {"name": p.name, "version": p.version, "resolved_from": p.resolved_from}
+                {
+                    "name": p.name,
+                    "version": p.version,
+                    "ecosystem": p.ecosystem,
+                    "resolved_from": p.resolved_from,
+                }
                 for p in result.packages
             ],
             "no_match": result.no_match,
