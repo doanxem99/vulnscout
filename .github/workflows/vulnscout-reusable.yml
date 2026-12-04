@@ -51,7 +51,7 @@ jobs:
           echo "status=$?" >> "$GITHUB_OUTPUT"
       - name: Upload SBOM and report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: vulnscout
           if-no-files-found: warn
