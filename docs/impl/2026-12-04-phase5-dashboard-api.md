@@ -40,3 +40,12 @@ Goal: The API and dashboard accept npm lockfiles and go.sum, expose the gate, an
 - Deferred P3: a scripted browser interaction test (the live browser run covers it), since
   Playwright is not part of the pytest environment.
 - 165 tests pass; detector reports only the pinned bone palette.
+
+## Post-release fix (0.5.1)
+
+Recording the dashboard demo exposed a real layout bug: the sticky rail had `min-height: 100vh`
+and grew with its content, so on an 800 px window its bottom controls, including the scan
+button, were unreachable. The rail now has `height: 100vh` and scrolls internally; below
+900 px it returns to static flow. The export buttons also gained a visible
+`CycloneDX SBOM downloaded` confirmation for the same demo. Tests assert both the rail rule
+and the status element.

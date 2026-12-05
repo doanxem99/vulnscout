@@ -6,6 +6,7 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## Demos
 
+- `demos/vulnscout-lockfile-demo.mp4` — load an npm lockfile, scan with a high gate, export CycloneDX (38 s).
 - `demos/vulnscout-dashboard.mp4` — paste a pinned dependency, scan, ranked records with fix and source (33 s).
 - `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
 - `demos/vulnscout-demo.mp4` — earlier clip of the same dashboard flow.
