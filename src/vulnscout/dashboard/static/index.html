@@ -57,7 +57,7 @@
     position: sticky;
     top: 0;
     align-self: start;
-    min-height: 100vh;
+    height: 100vh;
     overflow-y: auto;
     scrollbar-color: #43505a var(--rail);
   }
@@ -556,6 +556,13 @@
 
   .export-button:hover { background: var(--action); color: #fff; }
 
+  .export-status {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ok);
+    margin-left: 0.3rem;
+  }
+
   .stamp-ecosystem { color: var(--action); }
 
   .ask {
@@ -655,7 +662,7 @@
 
   @media (max-width: 900px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
-    .rail { position: static; min-height: 0; }
+    .rail { position: static; min-height: 0; height: auto; overflow: visible; }
     .rail-lede { max-width: none; }
     main { padding-top: 1.5rem; }
     .main-head { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
@@ -760,6 +767,7 @@ pyspark==2.4.0</textarea>
       <span class="exports-label">Download SBOM</span>
       <button type="button" class="export-button" data-format="cyclonedx">CycloneDX</button>
       <button type="button" class="export-button" data-format="spdx">SPDX</button>
+      <span class="export-status" id="export-status" role="status"></span>
     </div>
 
     <div id="error" class="error" role="alert"></div>
@@ -818,6 +826,7 @@ pyspark==2.4.0</textarea>
   var failOn = $("fail-on");
   var gateStatus = $("gate-status");
   var exportsBox = $("exports");
+  var exportStatus = $("export-status");
   var notChecked = $("not-checked");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var lastScan = null;
@@ -1033,6 +1042,7 @@ pyspark==2.4.0</textarea>
     button.disabled = true;
     button.textContent = "Scanning";
     summary.textContent = "Scanning";
+    exportStatus.textContent = "";
     var payload = {
       requirements_text: $("requirements").value,
       filename: currentFilename,
@@ -1168,6 +1178,8 @@ pyspark==2.4.0</textarea>
           link.click();
           link.remove();
           URL.revokeObjectURL(url);
+          exportStatus.textContent =
+            (format === "cyclonedx" ? "CycloneDX" : "SPDX") + " SBOM downloaded";
         })
         .catch(function (error) {
           errorBox.textContent = error.message;

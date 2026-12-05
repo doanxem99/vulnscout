@@ -147,6 +147,7 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         'id="fail-on"',
         'id="gate-status"',
         'id="exports"',
+        'id="export-status"',
         'data-format="cyclonedx"',
         'data-format="spdx"',
         'fetch("/sbom"',
@@ -154,6 +155,7 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         "filename: scannedFilename",
         "fail_on: failOn.value",
         "not_checked",
+        "height: 100vh",
     ):
         assert token in page
 
