@@ -1,8 +1,9 @@
 Metadata-Version: 2.4
 Name: vulnscout
-Version: 0.1.0
-Summary: Turns a Python vulnerability scan into a ranked, source-cited action list.
+Version: 0.5.2
+Summary: Turns a dependency vulnerability scan into a ranked, source-cited action list.
 Requires-Python: >=3.12
+Description-Content-Type: text/markdown
 Requires-Dist: packaging>=24.0
 Requires-Dist: python-dotenv>=1.0
 Requires-Dist: httpx>=0.27
@@ -10,3 +11,241 @@ Requires-Dist: fastapi>=0.111
 Requires-Dist: uvicorn>=0.30
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0; extra == "dev"
+
+# VulnScout
+
+A security assistant that turns a dependency vulnerability scan into a clear action list.
+Scanners such as `pip-audit` say "30 known vulnerabilities"; VulnScout says which ones
+matter, why, and what to do first, with a source next to every claim.
+
+## Demos
+
+- `demos/vulnscout-lockfile-demo.mp4` — load an npm lockfile, scan with a high gate, export CycloneDX (38 s).
+- `demos/vulnscout-dashboard.mp4` — paste a pinned dependency, scan, ranked records with fix and source (33 s).
+- `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
+- `demos/vulnscout-demo.mp4` — earlier clip of the same dashboard flow.
+
+## What it does
+
+- Reads Python and JavaScript dependency files and Go module checksums, and parses pinned
+  versions from each.
+- Matches each version against a local copy of the OSV vulnerability database in SQLite.
+  Plain code does this comparison; no model is involved.
+- Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
+  fixed version is published.
+- Explains each finding in plain language and names the fixed version, using only the
+  matched advisories. Every claim must cite an advisory ID from that set.
+- Answers follow-up questions such as "which of these affect file uploads?" from the
+  same matched set.
+- Reports its own accuracy, speed, cost and prompt-injection resistance.
+
+## Pipeline
+
+1. Read: parse the dependency list.
+2. Match: compare versions against the local OSV database. No AI.
+3. Rank: severity plus CISA KEV exploitation status.
+4. Explain: an LLM writes the explanation from the matched advisories only.
+5. Report: an action list with sources.
+
+## Model modes
+
+| | Local (default) | Online (opt-in) |
+|---|---|---|
+| Model | small open model through Ollama | OpenCode Zen gateway running DeepSeek, or the DeepSeek API directly |
+| Internet | not needed | required |
+| Cost | free | paid per question |
+| Data leaving the machine | none | your question and the matched advisories |
+
+Matching and ranking stay on your machine in both modes, so your full dependency list is
+never sent. Online mode is off until you turn it on, and the notice names the provider that
+will receive the text (the dashboard reads it from `GET /health`). Both modes speak an
+OpenAI-compatible interface, so switching is configuration.
+
+The default `.env.example` points online mode at the OpenCode Go gateway
+(`https://opencode.ai/inference/go/v1`, model `deepseek-v4.1-flash`) and sets the list token
+prices for the cost benchmark. The client identifies itself with a VulnScout user agent and
+sends a stable `x-opencode-session` header per run, which OpenCode Go requires for routing
+and prompt caching. Go bills against your Go allowance; the console may apply peak-hour
+multipliers, so the reported cost is a list-price estimate.
+
+To bill against OpenCode Models credits instead, set
+`VULNSCOUT_ONLINE_BASE_URL=https://opencode.ai/inference/openai/v1` and the Zen prices
+($0.12 / $0.48 per million tokens for `deepseek-v4.1-flash`). To call DeepSeek directly, set
+`VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`,
+`VULNSCOUT_ONLINE_MODEL=deepseek-chat`, and put the key in `DEEPSEEK_API_KEY`.
+
+## Install
+
+```bash
+pip install vulnscout
+```
+
+Published from tagged releases with PyPI Trusted Publishing; see [RELEASING.md](RELEASING.md).
+
+## Quick start
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env            # add DEEPSEEK_API_KEY only for online mode
+ollama pull qwen2.5:1.5b-instruct
+
+vulnscout sync -r examples/requirements.vulnerable.txt --kev
+vulnscout scan -r examples/requirements.vulnerable.txt
+vulnscout serve                 # dashboard at http://127.0.0.1:8000
+```
+
+Local explanations need Ollama running. Without it, the scan still matches and ranks, and
+each explanation is replaced by a deterministic fallback that says the model was
+unreachable. `--no-llm` skips explanation calls entirely.
+
+If `cisa.gov` rejects the KEV download (it can return 403 for some networks), the sync
+falls back to CISA's official GitHub mirror and prints the source it used.
+
+## Inputs
+
+`-r` accepts any of these; the format is detected from the file name.
+
+| File | What is read |
+| --- | --- |
+| `requirements*.txt` | pinned lines; a bare name resolves from the installed environment |
+| `pyproject.toml` | PEP 621 `[project].dependencies`, Poetry dependencies and groups; exact pins are kept, ranges resolve from the installed environment |
+| `poetry.lock` | exact versions, authoritative |
+| `uv.lock` | exact versions, workspace root skipped |
+| `Pipfile.lock` | `default` and `develop`, exact versions |
+| `package-lock.json` | npm v1, v2 and v3; exact versions, workspace and linked entries skipped |
+| `go.sum` | Go module paths and versions, `/go.mod` checksum lines ignored |
+| `--installed` | every distribution visible to the running interpreter |
+
+Unpinned and range versions resolve from the interpreter running VulnScout, and every
+report labels them `resolved_from: installed environment`. Activate the target project's
+virtual environment first, or the resolution describes the wrong environment. Lockfiles
+are preferred when you have one: nothing is re-solved. Dependencies that cannot be checked
+(git, path, url, unpinned Pipfile entries, local uv packages) are printed as
+`Not checked: ...` on stderr rather than dropped silently.
+
+```bash
+vulnscout scan -r pyproject.toml
+vulnscout scan -r poetry.lock
+vulnscout scan --installed
+```
+
+## CLI
+
+```bash
+vulnscout sync -r requirements.txt --kev      # refresh OSV advisories and the KEV list
+vulnscout sync -r pyproject.toml --kev        # any supported input works here too
+vulnscout scan -r requirements.txt            # ranked action list with sources
+vulnscout scan -r pyproject.toml              # same, from project metadata
+vulnscout scan -r package-lock.json           # npm lockfile
+vulnscout scan -r go.sum                      # Go module checksums
+vulnscout scan --installed                    # what is actually installed here
+vulnscout scan -r requirements.txt --json     # machine-readable output
+vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
+vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
+vulnscout bench                               # accuracy, speed, cost, injection report
+vulnscout bench --cases examples/matching_cases.json   # bench against hand labels
+vulnscout mode                                # show the current mode
+vulnscout mode online --opt-in-deepseek       # enable online mode, with the notice
+vulnscout mode local                          # back to offline
+```
+
+## API
+
+- `GET /health` returns status, the current mode, and the online provider label.
+- `POST /scan` takes `{"requirements_text": "...", "filename": "package-lock.json",
+  "fail_on": "high"}`. `filename` selects the parser (requirements, package-lock.json,
+  go.sum); `fail_on` adds a `gate` object. The response carries findings, explanations,
+  `no_match`, `not_checked`, and the limits notice.
+- `POST /ask` takes a question, the dependency text, and the same optional filename, and
+  returns a cited answer.
+- `POST /sbom` takes the same text plus `{"format": "cyclonedx" | "spdx"}` and returns the
+  document. It matches and ranks only and never calls a model.
+- `GET /` serves the dashboard, which has a file picker, the gate selector, and SBOM
+  download buttons.
+
+Online mode returns HTTP 400 unless the request opts in and an API key is configured.
+
+## Self-measurement
+
+`vulnscout bench` writes one JSON report with six sections:
+
+- matching: correct yes/no answers on a test set generated from the stored advisories,
+  plus precision and recall. Labels generated this way measure pipeline consistency, so
+  pass `--cases examples/matching_cases.json` to score against a hand-labelled set instead;
+- explanations: share of explanations whose citations all come from the matched set;
+- compression levels 0/1/2: elapsed time, peak memory and grounded share per level;
+- local vs online: latency, token use and cost per question;
+- caching: response time with and without the SQLite cache;
+- security: prompt-injection success rate before and after defenses, per payload.
+
+The injection suite embeds instructions in advisory text (override, forged citation,
+hide-the-fix, delimiter breakout, fake system prompt, prompt exfiltration). Defenses are
+untrusted-data delimiters, a citation allowlist, a fixed-version consistency check, and a
+deterministic fallback that withholds output which cannot be verified.
+
+## CI gate and SBOM
+
+`scan` can fail a pipeline and export the scanned inventory:
+
+```bash
+vulnscout scan -r requirements.txt --fail-on high \
+  --sbom vulnscout-sbom.cdx.json --spdx vulnscout-sbom.spdx
+```
+
+Exit codes: `0` clean, `1` gate tripped, `2` usage, configuration, source or network error.
+Gate levels are `kev`, `critical`, `high`, `medium` and `any`; `high` includes critical.
+CycloneDX 1.5 JSON and SPDX 2.3 tag-value files are written even when the gate trips.
+
+A reusable workflow runs the same thing on push and pull request, uploads the SBOM,
+writes a job summary and comments on the PR:
+
+```yaml
+jobs:
+  vulnscout:
+    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.3.0
+    with:
+      requirements-path: requirements.txt
+      fail-on: high
+    permissions:
+      contents: read
+      pull-requests: write
+```
+
+See [docs/ci.md](docs/ci.md) for the input table and the exit-code contract.
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+The container serves the dashboard on port 8000 and keeps the SQLite database in `./data`.
+A commented `ollama` service is provided; point `VULNSCOUT_LOCAL_BASE_URL` at it to run the
+model next to the app.
+
+## Limits
+
+- Covers Python, npm and Go in version 1. Packages from other ecosystems, and npm or Go
+  dependencies without a lockfile or checksum file, are not scanned.
+- Ranges and bare names are resolved from the environment running VulnScout, not by a
+  dependency solver. Use a lockfile when you need authoritative versions.
+- "No match" means no published vulnerability as of the last data update. It does not mean
+  the software is safe.
+- VulnScout supports a security review; it does not replace one.
+- Local model quality depends on the Ollama model and the compression level you choose.
+  The benchmark reports what it actually measured on your machine.
+
+## Development
+
+```bash
+python -m pytest -q
+```
+
+Build a wheel with `python -m build --wheel`; the wheel ships the dashboard HTML, so
+`pip install dist/vulnscout-*.whl` in a clean environment serves the same page.
+
+Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/`, and model
+responses are faked. No network access is required. `requirements.lock` pins the exact
+versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.lock`
+after a deliberate dependency change.

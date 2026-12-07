@@ -13,6 +13,8 @@ src/vulnscout/osv_store.py
 src/vulnscout/parsing.py
 src/vulnscout/pipeline.py
 src/vulnscout/ranking.py
+src/vulnscout/sbom.py
+src/vulnscout/sources.py
 src/vulnscout.egg-info/PKG-INFO
 src/vulnscout.egg-info/SOURCES.txt
 src/vulnscout.egg-info/dependency_links.txt
@@ -31,6 +33,7 @@ tests/test_bench.py
 tests/test_cli.py
 tests/test_config_models.py
 tests/test_fixtures.py
+tests/test_gate.py
 tests/test_injection.py
 tests/test_llm_explain.py
 tests/test_matching.py
@@ -39,3 +42,5 @@ tests/test_packaging_docs.py
 tests/test_parsing.py
 tests/test_qa.py
 tests/test_ranking.py
+tests/test_sbom.py
+tests/test_sources.py
