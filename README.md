@@ -60,6 +60,14 @@ To bill against OpenCode Models credits instead, set
 `VULNSCOUT_ONLINE_BASE_URL=https://api.deepseek.com/v1`,
 `VULNSCOUT_ONLINE_MODEL=deepseek-chat`, and put the key in `DEEPSEEK_API_KEY`.
 
+## Install
+
+```bash
+pip install vulnscout
+```
+
+Published from tagged releases with PyPI Trusted Publishing; see [RELEASING.md](RELEASING.md).
+
 ## Quick start
 
 ```bash

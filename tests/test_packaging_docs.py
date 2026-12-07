@@ -62,6 +62,23 @@ def test_reusable_workflow_has_a_self_test_caller():
     assert "==" in fixture
 
 
+def test_release_workflow_uses_trusted_publishing():
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    releasing = (ROOT / "RELEASING.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for token in (
+        'tags:',
+        '"v*"',
+        "pypa/gh-action-pypi-publish@release/v1",
+        "id-token: write",
+        "environment: pypi",
+        "twine check",
+    ):
+        assert token in workflow
+    assert "pip install vulnscout" in readme
+    assert "doanxem99" in releasing and "release.yml" in releasing and "pypi" in releasing
+
+
 def test_ci_workflow_runs_the_offline_suite():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     lock = (ROOT / "requirements.lock").read_text(encoding="utf-8")
