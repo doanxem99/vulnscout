@@ -16,10 +16,10 @@ from vulnscout.parsing import parse_requirements_text
 from vulnscout.ranking import rank_findings
 
 LIMITS_NOTICE = (
-    "Covers Python (PyPI), npm and yarn/pnpm lockfiles, Go (go.sum), Rust (Cargo.lock) and "
-    "Ruby (Gemfile.lock). 'No match' means no published vulnerability as of the last data "
-    "update; it does not mean the software is safe. VulnScout supports a security review "
-    "and does not replace one."
+    "Covers Python (PyPI), npm and yarn/pnpm lockfiles, Go (go.sum), Rust (Cargo.lock), "
+    "Ruby (Gemfile.lock) and PHP (composer.lock). 'No match' means no published "
+    "vulnerability as of the last data update; it does not mean the software is safe. "
+    "VulnScout supports a security review and does not replace one."
 )
 
 GATE_LEVELS = ("kev", "critical", "high", "medium", "any")

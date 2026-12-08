@@ -156,7 +156,7 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         "fail_on: failOn.value",
         "not_checked",
         "height: 100vh",
-        "Rust and Ruby",
+        "Rust, Ruby and PHP",
     ):
         assert token in page
 
@@ -227,6 +227,27 @@ def test_api_scans_cargo_and_gemfile(tmp_path: Path):
         "/scan", json={"requirements_text": gems, "filename": "Gemfile.lock"}
     ).json()
     assert any(f["ecosystem"] == "RubyGems" for f in data["findings"])
+
+
+def test_api_scans_composer_lock(tmp_path: Path):
+    from vulnscout.models import Package as Pkg
+
+    store = OSVStore(tmp_path / "composer-api.db")
+    store.init_db()
+    data = json.loads(
+        (FIXTURES / "sources" / "osv_composer.json").read_text(encoding="utf-8")
+    )
+    store.upsert_advisories_from_osv_batch(
+        [Pkg("guzzlehttp/guzzle", "7.4.0", "guzzle", ecosystem="Packagist")], data
+    )
+    settings = Settings(mode="local", db_path=tmp_path / "composer-api.db")
+    client = TestClient(create_app(settings, store=store, llm_client=PromptAwareClient(settings)))
+    text = (FIXTURES / "sources" / "composer.lock").read_text(encoding="utf-8")
+    data = client.post(
+        "/scan", json={"requirements_text": text, "filename": "composer.lock"}
+    ).json()
+    assert data["source_kind"] == "composer.lock"
+    assert any(f["ecosystem"] == "Packagist" for f in data["findings"])
 
 
 def test_api_ask_answers_with_citations(tmp_path: Path):

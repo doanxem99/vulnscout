@@ -280,6 +280,32 @@ def test_cli_scans_cargo_lock_and_gemfile_lock(tmp_path: Path, capsys):
     assert any(f["ecosystem"] == "RubyGems" for f in payload["findings"])
 
 
+def test_cli_scans_composer_lock(tmp_path: Path, capsys):
+    db = tmp_path / "composer-cli.db"
+    store = OSVStore(db)
+    store.init_db()
+    data = json.loads(
+        (Path(__file__).parent / "fixtures" / "sources" / "osv_composer.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    store.upsert_advisories_from_osv_batch(
+        [
+            Package(
+                "guzzlehttp/guzzle",
+                "7.4.0",
+                "guzzlehttp/guzzle 7.4.0",
+                ecosystem="Packagist",
+            )
+        ],
+        data,
+    )
+    lock = Path(__file__).parent / "fixtures" / "sources" / "composer.lock"
+    assert main(["scan", "-r", str(lock), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert any(f["ecosystem"] == "Packagist" for f in payload["findings"])
+
+
 def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert main(["sync", "--db", str(tmp_path / "x.db")]) == 2
     assert "Nothing to do" in capsys.readouterr().err

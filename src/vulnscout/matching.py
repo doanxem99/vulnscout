@@ -125,7 +125,7 @@ def _compare(left: str, right: str, ecosystem: str) -> int | None:
         return (a > b) - (a < b)
     if ecosystem == "RubyGems":
         return _compare_rubygems(left, right)
-    prefix = ecosystem == "Go"
+    prefix = ecosystem in ("Go", "Packagist")
     a = parse_semver(left, allow_v_prefix=prefix)
     b = parse_semver(right, allow_v_prefix=prefix)
     if a is None or b is None:
@@ -142,7 +142,9 @@ def _valid_version(version: str, ecosystem: str) -> bool:
         return True
     if ecosystem == "RubyGems":
         return _ruby_tokens(version) is not None
-    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
+    return (
+        parse_semver(version, allow_v_prefix=ecosystem in ("Go", "Packagist")) is not None
+    )
 
 
 def fixed_version_for(

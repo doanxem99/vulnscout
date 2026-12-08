@@ -351,7 +351,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--requirements",
         help=(
             "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
-            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock or Gemfile.lock"
+            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock, "
+            "Gemfile.lock or composer.lock"
         ),
     )
     sync.add_argument(
@@ -367,7 +368,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--requirements",
         help=(
             "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
-            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock or Gemfile.lock"
+            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock, "
+            "Gemfile.lock or composer.lock"
         ),
     )
     scan.add_argument(
@@ -392,7 +394,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--requirements",
         help=(
             "requirements.txt, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, "
-            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock or Gemfile.lock"
+            "package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock, "
+            "Gemfile.lock or composer.lock"
         ),
     )
     ask.add_argument(

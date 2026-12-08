@@ -27,12 +27,13 @@ _PURL_TYPE = {
     "Go": "golang",
     "crates.io": "cargo",
     "RubyGems": "gem",
+    "Packagist": "composer",
 }
 
 
 def _purl(package: Package) -> str:
     purl_type = _PURL_TYPE.get(package.ecosystem, package.ecosystem.lower())
-    safe_name = "/.-_" if package.ecosystem in ("npm", "Go") else ".-_"
+    safe_name = "/.-_" if package.ecosystem in ("npm", "Go", "Packagist") else ".-_"
     name_value = package.name.lower() if package.ecosystem == "Go" else package.name
     name = quote(name_value, safe=safe_name)
     version = quote(package.version, safe=".-_")

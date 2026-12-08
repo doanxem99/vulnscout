@@ -52,6 +52,26 @@ def test_load_dependencies_text_rejects_bad_npm_json():
         load_dependencies_text("{bad", "package-lock.json")
 
 
+def test_composer_lock_parsing():
+    loaded = load_dependencies(FIXTURES / "composer.lock")
+    assert loaded.kind == "composer.lock"
+    packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
+    assert ("guzzlehttp/guzzle", "7.4.0", "Packagist") in packages
+    assert ("monolog/monolog", "2.9.1", "Packagist") in packages
+    assert ("symfony/console", "v6.4.0", "Packagist") in packages
+    assert ("phpunit/phpunit", "9.6.0", "Packagist") in packages
+    assert any("vendor/dev-main" in item for item in loaded.skipped)
+
+
+def test_load_dependencies_text_for_composer():
+    from vulnscout.sources import load_dependencies_text
+
+    text = (FIXTURES / "composer.lock").read_text(encoding="utf-8")
+    loaded = load_dependencies_text(text, "composer.lock")
+    assert loaded.kind == "composer.lock"
+    assert any(p.name == "guzzlehttp/guzzle" for p in loaded.packages)
+
+
 def test_cargo_lock_parsing():
     loaded = load_dependencies(FIXTURES / "Cargo.lock")
     assert loaded.kind == "Cargo.lock"
