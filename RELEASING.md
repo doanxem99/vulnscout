@@ -41,9 +41,10 @@ repository.
 
 ## After the first publish
 
-- The reusable workflow can install `vulnscout==0.5.2` instead of a git URL; set
-   `vulnscout-source: vulnscout==0.5.2` when calling it.
-- The README install line is already `pip install vulnscout`.
+- The reusable workflow installs `vulnscout==0.6.0` by default; pin a newer release when you
+  cut one, or set `vulnscout-source: git+https://github.com/doanxem99/vulnscout@main` for the
+  newest code.
+- The README install line is `pip install vulnscout`.
 
 ## Failure modes
 

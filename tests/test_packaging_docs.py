@@ -34,6 +34,7 @@ def test_reusable_workflow_and_ci_docs_exist():
         "workflow_call",
         "requirements-path",
         "fail-on",
+        'default: "vulnscout==',
         "--fail-on",
         "--sbom",
         "upload-artifact",
