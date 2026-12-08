@@ -13,7 +13,6 @@ from pathlib import Path
 import httpx
 
 from vulnscout import __version__
-from vulnscout.api import create_app
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
@@ -252,6 +251,8 @@ def _cmd_ask(args: argparse.Namespace) -> int:
 
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
+
+    from vulnscout.api import create_app
 
     settings = load_settings()
     uvicorn.run(create_app(settings), host=args.host, port=args.port)

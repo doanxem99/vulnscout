@@ -54,7 +54,7 @@ Inputs:
 
 | Input | Default | Purpose |
 | --- | --- | --- |
-| `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, package-lock.json or go.sum |
+| `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock, Gemfile.lock or composer.lock |
 | `fail-on` | `high` | Gate level passed to `scan --fail-on` |
 | `vulnscout-source` | `vulnscout==0.7.0` | How the workflow installs VulnScout; pin the version you trust |
 

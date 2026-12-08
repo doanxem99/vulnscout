@@ -4,10 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vulnscout"
-version = "0.7.0"
+version = "0.7.1"
 description = "Turns a dependency vulnerability scan into a ranked, source-cited action list."
 readme = "README.md"
 requires-python = ">=3.12"
+authors = [{ name = "doanxem99" }]
+keywords = ["security", "vulnerability", "osv", "sbom", "supply-chain", "cisa-kev"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+
 dependencies = [
     "packaging>=24.0",
     "python-dotenv>=1.0",
@@ -16,8 +28,13 @@ dependencies = [
     "uvicorn>=0.30",
 ]
 
+[project.urls]
+Repository = "https://github.com/doanxem99/vulnscout"
+Issues = "https://github.com/doanxem99/vulnscout/issues"
+Documentation = "https://github.com/doanxem99/vulnscout/blob/main/docs/ci.md"
+
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "setuptools>=68"]
 
 [project.scripts]
 vulnscout = "vulnscout.cli:main"

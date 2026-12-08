@@ -8,27 +8,33 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient
+from vulnscout.matching import match_packages
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError, parse_requirements_text
 from vulnscout.pipeline import (
     LIMITS_NOTICE,
+    ScanResult,
     ask_packages,
     explanation_dict,
     finding_dict,
     gate_failures,
     scan_packages,
 )
-from vulnscout.ranking import rank_findings
 from vulnscout.sbom import cyclonedx_json, spdx_text
 from vulnscout.sources import LoadedSource, SourceError, load_dependencies_text
 from vulnscout import __version__
 
 DASHBOARD = Path(__file__).parent / "dashboard" / "static" / "index.html"
+
+MAX_REQUIREMENTS_CHARS = 2_000_000
+MAX_QUESTION_CHARS = 10_000
+MAX_EXPLANATIONS = 100
+MAX_BODY_BYTES = 8_000_000
 
 LOCAL_NOTICE = (
     "Local mode: matching, ranking and explanations run on this machine through Ollama. "
@@ -37,31 +43,32 @@ LOCAL_NOTICE = (
 
 
 class ScanRequest(BaseModel):
-    requirements_text: str
+    requirements_text: str = Field(max_length=MAX_REQUIREMENTS_CHARS)
     filename: str | None = None
     mode: Literal["local", "online"] | None = None
+    # Kept for older clients; a request cannot enable online mode by itself.
     online_opt_in: bool = False
     compression_level: Literal[0, 1, 2] | None = None
     fail_on: Literal["kev", "critical", "high", "medium", "any"] | None = None
 
 
 class AskRequest(BaseModel):
-    question: str
-    requirements_text: str
+    question: str = Field(max_length=MAX_QUESTION_CHARS)
+    requirements_text: str = Field(max_length=MAX_REQUIREMENTS_CHARS)
     filename: str | None = None
     mode: Literal["local", "online"] | None = None
     online_opt_in: bool = False
 
 
 class SbomRequest(BaseModel):
-    requirements_text: str
+    requirements_text: str = Field(max_length=MAX_REQUIREMENTS_CHARS)
     filename: str | None = None
     format: Literal["cyclonedx", "spdx"] = "cyclonedx"
 
 
-def _request_settings(base: Settings, mode: str | None, opt_in: bool) -> Settings:
-    resolved_mode = mode or base.mode
-    return replace(base, mode=resolved_mode, online_opt_in=bool(opt_in or base.online_opt_in))
+def _request_settings(base: Settings, mode: str | None) -> Settings:
+    """Mode may be narrowed by a request, but online consent comes from the server config."""
+    return replace(base, mode=mode or base.mode)
 
 
 def _online_notice(settings: Settings) -> str:
@@ -81,8 +88,8 @@ def _guard_online(settings: Settings) -> None:
             status_code=400,
             detail=(
                 f"Online mode sends the question and the matched advisories to the {provider}. "
-                "Tick the provider opt-in (or run 'vulnscout mode online --opt-in-deepseek') "
-                "before using it."
+                "This server has not opted in. Run 'vulnscout mode online --opt-in-deepseek' on "
+                "the machine that serves the API, or set VULNSCOUT_ONLINE_OPT_IN=1."
             ),
         )
     if not settings.online_api_key:
@@ -110,11 +117,22 @@ def create_app(
     settings = settings or load_settings()
     store = store or OSVStore(settings.db_path)
     store.init_db()
-    app = FastAPI(title="VulnScout", version="0.1.0")
+    app = FastAPI(title="VulnScout", version=__version__)
     app.state.settings = settings
     app.state.store = store
     app.state.llm_client = llm_client
     app.state.cache = ResponseCache(settings.db_path)
+    dashboard_html = DASHBOARD.read_text(encoding="utf-8")
+
+    @app.middleware("http")
+    async def reject_oversized_body(request, call_next):
+        length = request.headers.get("content-length", "")
+        if length.isdigit() and int(length) > MAX_BODY_BYTES:
+            return JSONResponse(
+                {"detail": f"request body exceeds {MAX_BODY_BYTES} bytes"},
+                status_code=413,
+            )
+        return await call_next(request)
 
     @app.get("/health")
     def health() -> dict:
@@ -128,11 +146,11 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard() -> HTMLResponse:
-        return HTMLResponse(DASHBOARD.read_text(encoding="utf-8"))
+        return HTMLResponse(dashboard_html)
 
     @app.post("/scan")
     def scan(request: ScanRequest) -> dict:
-        resolved = _request_settings(settings, request.mode, request.online_opt_in)
+        resolved = _request_settings(settings, request.mode)
         _guard_online(resolved)
         client = (
             llm_client
@@ -152,9 +170,13 @@ def create_app(
                     if request.compression_level is not None
                     else resolved.compression_level
                 ),
+                explain_limit=MAX_EXPLANATIONS,
             )
         except (RequirementParseError, SourceError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            if client is not llm_client:
+                client.close()
         explanations = result.explanations
         gate = None
         if request.fail_on:
@@ -186,11 +208,12 @@ def create_app(
                 for index, finding in enumerate(result.findings)
             ],
             "explanations": [explanation_dict(item) for item in explanations],
+            "explanations_truncated": len(explanations) < len(result.findings),
         }
 
     @app.post("/ask")
     def ask(request: AskRequest) -> dict:
-        resolved = _request_settings(settings, request.mode, request.online_opt_in)
+        resolved = _request_settings(settings, request.mode)
         _guard_online(resolved)
         client = (
             llm_client
@@ -208,6 +231,9 @@ def create_app(
             )
         except (RequirementParseError, SourceError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        finally:
+            if client is not llm_client:
+                client.close()
         return {
             "question": answer.question,
             "answer": answer.answer,
@@ -224,7 +250,7 @@ def create_app(
             source = _source_for(request.requirements_text, request.filename)
         except (RequirementParseError, SourceError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        result = scan_packages(source.packages, store, client=None, explain=False)
+        result = ScanResult(source.packages, match_packages(source.packages, store), [], [])
         if request.format == "cyclonedx":
             return JSONResponse(cyclonedx_json(result, __version__))
         return PlainTextResponse(

@@ -217,7 +217,9 @@ See [docs/ci.md](docs/ci.md) for the input table and the exit-code contract.
 docker compose up --build
 ```
 
-The container serves the dashboard on port 8000 and keeps the SQLite database in `./data`.
+The container serves the dashboard on `127.0.0.1:8000` and keeps the SQLite database in
+`./data`. The API has no authentication: it binds to loopback on purpose. To expose it on a
+network, put it behind an authenticating reverse proxy and change the compose port binding.
 A commented `ollama` service is provided; point `VULNSCOUT_LOCAL_BASE_URL` at it to run the
 model next to the app.
 

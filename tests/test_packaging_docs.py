@@ -99,7 +99,37 @@ def test_hand_labelled_matching_cases_are_present():
     assert {item["expected_affected"] for item in cases} == {True, False}
 
 
-def test_pyproject_declares_console_script_and_package_data():
-    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'vulnscout = "vulnscout.cli:main"' in pyproject
-    assert "dashboard/static/*.html" in pyproject
+def test_built_wheel_contains_dashboard(tmp_path: Path):
+    import shutil
+    import subprocess
+    import sys
+    import zipfile
+
+    source = tmp_path / "source"
+    source.mkdir()
+    for name in ("pyproject.toml", "README.md"):
+        shutil.copy2(ROOT / name, source / name)
+    shutil.copytree(ROOT / "src", source / "src")
+    wheels = tmp_path / "wheels"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "wheel",
+            "--no-deps",
+            "--no-build-isolation",
+            "-w",
+            str(wheels),
+            str(source),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    wheel = next(wheels.glob("vulnscout-*.whl"))
+    archive = zipfile.ZipFile(wheel)
+    names = archive.namelist()
+    assert "vulnscout/dashboard/static/index.html" in names
+    assert "vulnscout/cli.py" in names
+    entry_points = next(name for name in names if name.endswith("entry_points.txt"))
+    assert "vulnscout = vulnscout.cli:main" in archive.read(entry_points).decode("utf-8")

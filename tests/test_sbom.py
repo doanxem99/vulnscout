@@ -95,6 +95,14 @@ def test_sbom_purls_for_npm_and_go():
     assert "ExternalRef: PACKAGE-MANAGER purl pkg:golang/golang.org/x/text@v0.3.7" in spdx
 
 
+def test_spdx_declares_mandatory_license_fields():
+
+    text = spdx_text(_result(), "0.7.0")
+    assert text.count("PackageLicenseConcluded: NOASSERTION") == text.count("PackageName:")
+    assert text.count("PackageLicenseDeclared: NOASSERTION") == text.count("PackageName:")
+    assert text.count("PackageCopyrightText: NOASSERTION") == text.count("PackageName:")
+
+
 def test_sbom_purl_for_composer():
     package = Package(
         "guzzlehttp/guzzle", "7.4.0", "guzzlehttp/guzzle 7.4.0", ecosystem="Packagist"

@@ -13,6 +13,7 @@ class ResponseCache:
     def __init__(self, db_path: Path):
         self.store = OSVStore(db_path)
         self.store.init_db()
+        self._pending: dict[str, dict] = {}
 
     def make_key(
         self, model: str, prompt_version: str, advisory_ids: list[str], payload: str
@@ -25,7 +26,18 @@ class ResponseCache:
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
     def get(self, key: str) -> dict | None:
+        if key in self._pending:
+            return self._pending[key]
         return self.store.cache_get(key)
 
     def set(self, key: str, value: dict) -> None:
-        self.store.cache_set(key, value)
+        self._pending[key] = value
+        if len(self._pending) >= 100:
+            self.flush()
+
+    def flush(self) -> None:
+        """Write buffered entries in one commit; the scan calls this before returning."""
+        if not self._pending:
+            return
+        self.store.cache_set_many(list(self._pending.items()))
+        self._pending.clear()

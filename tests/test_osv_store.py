@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from vulnscout.models import Package
 from vulnscout.osv_store import OSVStore, cvss_v3_base_score
 
@@ -115,12 +117,151 @@ def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):
     assert store.is_in_kev(spark) is True
 
 
+def test_kev_ids_and_cache_batch(tmp_path: Path):
+    from vulnscout.cache import ResponseCache
+    from vulnscout.models import normalize_name
+
+    store = _store(tmp_path)
+    osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
+    store.upsert_advisories_from_osv_batch(PACKAGES, osv)
+    batch = store.get_advisories_for_packages(PACKAGES)
+    for package in PACKAGES:
+        key = (package.ecosystem, normalize_name(package.name, package.ecosystem))
+        assert [a.id for a in batch[key]] == [
+            a.id for a in store.get_advisories_for_package(package.name, package.ecosystem)
+        ]
+
+    store.upsert_kev_json({"vulnerabilities": [{"cveID": "CVE-1"}, {"cveID": "CVE-2"}]})
+    assert store.kev_ids() == {"CVE-1", "CVE-2"}
+
+    store.cache_set_many([("k1", {"v": 1}), ("k2", {"v": 2})])
+    assert store.cache_get("k1") == {"v": 1}
+    store.cache_set("k3", {"v": 3})
+    assert store.cache_get("k3") == {"v": 3}
+
+
+def test_response_cache_flushes_buffered_entries(tmp_path: Path):
+    from vulnscout.cache import ResponseCache
+
+    cache = ResponseCache(tmp_path / "cache.db")
+    cache.set("key", {"answer": "cached"})
+    assert cache.get("key") == {"answer": "cached"}
+    assert ResponseCache(tmp_path / "cache.db").get("key") is None
+    cache.flush()
+    assert ResponseCache(tmp_path / "cache.db").get("key") == {"answer": "cached"}
+
+
+def test_empty_kev_payload_keeps_the_existing_catalog(tmp_path: Path):
+    store = _store(tmp_path)
+    store.upsert_kev_json({"vulnerabilities": [{"cveID": "CVE-1"}]})
+    with pytest.raises(ValueError, match="no vulnerabilities"):
+        store.upsert_kev_json({"error": "upstream changed"})
+    assert store.kev_ids() == {"CVE-1"}
+
+
 def test_ingest_is_idempotent(tmp_path: Path):
     store = _store(tmp_path)
     osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
     store.upsert_advisories_from_osv_batch(PACKAGES, osv)
     store.upsert_advisories_from_osv_batch(PACKAGES, osv)
     assert len(store.get_advisories_for_package("requests")) == 8
+
+
+def test_sync_kev_falls_back_when_the_primary_payload_is_malformed(tmp_path: Path):
+    import httpx
+
+    from vulnscout.config import DEFAULT_KEV_URL
+
+    store = _store(tmp_path)
+    requests_seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests_seen.append(str(request.url))
+        if str(request.url) == DEFAULT_KEV_URL:
+            return httpx.Response(200, json={"error": "schema changed"})
+        return httpx.Response(200, json={"vulnerabilities": [{"cveID": "CVE-1"}]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        count = store.sync_kev(client=client)
+    assert count == 1
+    assert len(requests_seen) == 2
+    assert store.kev_ids() == {"CVE-1"}
+
+
+def test_sync_packages_follows_querybatch_pagination(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            body = json.loads(request.content)
+            calls.append(body)
+            if body["queries"][0].get("page_token") == "next":
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "vulns": [
+                                    {
+                                        "id": "GHSA-page-two",
+                                        "summary": "second page",
+                                        "affected": [
+                                            {
+                                                "package": {
+                                                    "name": "requests",
+                                                    "ecosystem": "PyPI",
+                                                },
+                                                "ranges": [
+                                                    {
+                                                        "type": "ECOSYSTEM",
+                                                        "events": [
+                                                            {"introduced": "0"},
+                                                            {"fixed": "2.31.0"},
+                                                        ],
+                                                    }
+                                                ],
+                                            }
+                                        ],
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={"results": [{"vulns": [], "next_page_token": "next"}]},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "id": "GHSA-page-two",
+                "summary": "second page",
+                "affected": [
+                    {
+                        "package": {"name": "requests", "ecosystem": "PyPI"},
+                        "ranges": [
+                            {
+                                "type": "ECOSYSTEM",
+                                "events": [{"introduced": "0"}, {"fixed": "2.31.0"}],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages([Package("requests", "2.25.0", "requests==2.25.0")], client=client)
+    assert len(calls) == 2
+    assert calls[1]["queries"][0]["page_token"] == "next"
+    assert any(
+        advisory.id == "GHSA-page-two"
+        for advisory in store.get_advisories_for_package("requests")
+    )
 
 
 def test_sync_packages_uses_http_client(tmp_path: Path):

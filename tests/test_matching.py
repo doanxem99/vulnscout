@@ -198,6 +198,40 @@ def test_match_packages_against_sqlite_store(tmp_path: Path):
     assert match_packages([patched], store) == []
 
 
+def test_dedupe_keeps_two_vulnerable_copies_of_one_package(tmp_path: Path):
+    store = OSVStore(tmp_path / "db4.sqlite")
+    store.init_db()
+    from vulnscout.models import Package as Pkg
+    import json as jsonlib
+
+    raw = {
+        "id": "GHSA-multi-0001",
+        "summary": "multi",
+        "details": "multi",
+        "aliases": ["CVE-2024-0002"],
+        "affected": [
+            {
+                "package": {"name": "dup-pkg", "ecosystem": "PyPI"},
+                "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "9.0"}]}],
+            }
+        ],
+    }
+    with store._connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+            (raw["id"], jsonlib.dumps(raw), "2026-01-01"),
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+            ("PyPI", "dup-pkg", raw["id"]),
+        )
+    findings = match_packages(
+        [Pkg("dup-pkg", "1.0", "dup-pkg==1.0"), Pkg("dup-pkg", "2.0", "dup-pkg==2.0")],
+        store,
+    )
+    assert {finding.package.version for finding in findings} == {"1.0", "2.0"}
+
+
 def test_dedupe_keeps_same_cve_across_different_packages(tmp_path: Path):
     store = OSVStore(tmp_path / "db3.sqlite")
     store.init_db()

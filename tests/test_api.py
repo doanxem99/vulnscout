@@ -43,12 +43,12 @@ class PromptAwareClient(LLMClient):
         return LLMResponse(json.dumps(payload), 100, 50, 8.0, 0.0)
 
 
-def _app(tmp_path: Path, client=None):
+def _app(tmp_path: Path, client=None, settings: Settings | None = None):
     store = OSVStore(tmp_path / "api.db")
     store.init_db()
     osv = json.loads((FIXTURES / "osv_querybatch.json").read_text(encoding="utf-8"))
     store.upsert_advisories_from_osv_batch(PACKAGES, {"results": [osv["results"][0], osv["results"][4]]})
-    settings = Settings(mode="local", db_path=tmp_path / "api.db")
+    settings = settings or Settings(mode="local", db_path=tmp_path / "api.db")
     return create_app(settings, store=store, llm_client=client or PromptAwareClient()), store
 
 
@@ -118,18 +118,32 @@ def test_api_rejects_invalid_compression_level(tmp_path: Path):
 
 
 def test_api_rejects_online_mode_without_deepseek_opt_in(tmp_path: Path):
-    app, _ = _app(tmp_path)
-    client = TestClient(app)
-    response = client.post(
-        "/scan",
-        json={"requirements_text": "requests==2.25.0", "mode": "online", "online_opt_in": False},
+    settings = Settings(
+        mode="local",
+        db_path=tmp_path / "api.db",
+        online_opt_in=False,
+        online_api_key="present-but-unusable",
     )
-    assert response.status_code == 400
-    assert "DeepSeek" in response.json()["detail"]
+    app, _ = _app(tmp_path, settings=settings)
+    client = TestClient(app)
+    for opt_in in (False, True):
+        response = client.post(
+            "/scan",
+            json={
+                "requirements_text": "requests==2.25.0",
+                "mode": "online",
+                "online_opt_in": opt_in,
+            },
+        )
+        assert response.status_code == 400
+        assert "has not opted in" in response.json()["detail"]
 
 
 def test_api_rejects_online_mode_without_api_key(tmp_path: Path):
-    app, _ = _app(tmp_path)
+    settings = Settings(
+        mode="local", db_path=tmp_path / "api.db", online_opt_in=True, online_api_key=None
+    )
+    app, _ = _app(tmp_path, settings=settings)
     client = TestClient(app)
     response = client.post(
         "/scan",
@@ -137,6 +151,20 @@ def test_api_rejects_online_mode_without_api_key(tmp_path: Path):
     )
     assert response.status_code == 400
     assert "DEEPSEEK_API_KEY" in response.json()["detail"]
+
+
+def test_api_rejects_oversized_dependency_text(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post("/scan", json={"requirements_text": "x" * 2_000_001})
+    assert response.status_code == 422
+
+
+def test_api_rejects_oversized_body_before_parsing(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post("/scan", json={"requirements_text": "x" * 8_000_000})
+    assert response.status_code == 413
 
 
 def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):

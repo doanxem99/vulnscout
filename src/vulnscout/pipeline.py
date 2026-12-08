@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
 from vulnscout.cache import ResponseCache
@@ -70,6 +71,7 @@ def scan_text(
     explain: bool = True,
     base_dir: Path | None = None,
     allow_includes: bool = True,
+    explain_limit: int | None = None,
 ) -> ScanResult:
     return scan_packages(
         parse_requirements_text(requirements_text, base_dir, allow_includes),
@@ -78,6 +80,7 @@ def scan_text(
         cache=cache,
         compression_level=compression_level,
         explain=explain,
+        explain_limit=explain_limit,
     )
 
 
@@ -88,16 +91,20 @@ def scan_packages(
     cache: ResponseCache | None = None,
     compression_level: int = 0,
     explain: bool = True,
+    explain_limit: int | None = None,
 ) -> ScanResult:
     findings = rank_findings(match_packages(packages, store))
     explanations: list[Explanation] = []
     if explain and client is not None:
+        targets = findings if explain_limit is None else findings[:explain_limit]
         explanations = [
             explain_finding(
                 finding, client, cache=cache, compression_level=compression_level
             )
-            for finding in findings
+            for finding in targets
         ]
+    if cache is not None:
+        cache.flush()
     packages_with_findings = {
         (finding.package.ecosystem, finding.package.name) for finding in findings
     }
@@ -137,7 +144,10 @@ def ask_packages(
     cache: ResponseCache | None = None,
 ) -> Answer:
     findings = rank_findings(match_packages(packages, store))
-    return answer_question(question, findings, client, cache=cache)
+    answer = answer_question(question, findings, client, cache=cache)
+    if cache is not None:
+        cache.flush()
+    return answer
 
 
 def advisory_dict(advisory: Advisory) -> dict:

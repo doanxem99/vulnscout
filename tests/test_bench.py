@@ -40,7 +40,9 @@ def test_benchmark_harness_produces_all_six_sections(tmp_path: Path):
     for key in ("matching", "explanations", "compression_levels", "local_vs_online", "caching", "security"):
         assert key in report
     assert report["matching"]["cases"] > 0
-    assert report["matching"]["accuracy"] == 1.0
+    assert report["matching"]["label_source"] == "generated"
+    # Generated labels come from the same predicate: this checks wiring, not semantics.
+    assert report["matching"]["correct"] == report["matching"]["cases"]
     assert len(report["compression_levels"]) == 3
     assert report["local_vs_online"]["online"] is None
     assert report["security"]["total_cases"] >= 5

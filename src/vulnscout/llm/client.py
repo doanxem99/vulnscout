@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from vulnscout import __version__
 from vulnscout.config import Settings, online_provider_label
 
 # Vendor prices come from Settings so a different gateway reports its own cost.
@@ -32,11 +33,28 @@ class LLMResponse:
 
 
 class LLMClient:
+    _client: httpx.Client | None = None
+    _owns_client = False
+
     def __init__(self, settings: Settings, http_client: httpx.Client | None = None):
         self.settings = settings
         self._client = http_client
+        self._owns_client = False
         # Go routes and caches prompts per conversation; keep one id per client.
         self.session_id = uuid.uuid4().hex
+
+    def _http_client(self) -> httpx.Client:
+        if self._client is None:
+            self._client = httpx.Client(timeout=120)
+            self._owns_client = True
+        return self._client
+
+    def close(self) -> None:
+        """Close the connection pool this client created; clients passed in stay open."""
+        if self._owns_client and self._client is not None:
+            self._client.close()
+        self._client = None
+        self._owns_client = False
 
     @property
     def model(self) -> str:
@@ -50,7 +68,7 @@ class LLMClient:
     def _headers(self) -> dict[str, str]:
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "VulnScout/0.1 (Python dependency vulnerability assistant)",
+            "User-Agent": f"VulnScout/{__version__} (Python dependency vulnerability assistant)",
             "x-opencode-session": self.session_id,
         }
         if self.settings.is_online:
@@ -83,17 +101,12 @@ class LLMClient:
             "response_format": {"type": "json_object"},
         }
         started = time.perf_counter()
-        owned = self._client is None
-        client = self._client or httpx.Client(timeout=120)
         try:
-            response = client.post(
+            response = self._http_client().post(
                 f"{self.base_url}/chat/completions", json=body, headers=self._headers()
             )
         except httpx.HTTPError as exc:
             raise LLMError(f"Cannot reach {self.base_url}: {exc}") from exc
-        finally:
-            if owned:
-                client.close()
         elapsed_ms = (time.perf_counter() - started) * 1000
         if response.status_code != 200:
             raise LLMError(

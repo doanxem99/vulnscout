@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from packaging.markers import InvalidMarker, Marker, default_environment
 from packaging.requirements import InvalidRequirement, Requirement
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from vulnscout.matching import parse_semver, valid_packagist_version
@@ -117,6 +119,18 @@ def _resolve(
         raise SourceError(
             f"{where}: {display} is not pinned ({constraint or 'no version'}) and is not "
             "installed in this environment; pin it or use a lockfile"
+        )
+    try:
+        installed = Version(version)
+        matches = not constraint or SpecifierSet(constraint).contains(
+            installed, prereleases=True
+        )
+    except (InvalidVersion, InvalidSpecifier):
+        matches = True
+    if not matches:
+        raise SourceError(
+            f"{where}: {display} is installed as {version}, which does not satisfy "
+            f"'{constraint}'; pin it or sync the environment"
         )
     return Package(
         display,
@@ -378,6 +392,12 @@ def _go_sum_from_text(text: str, path: str) -> tuple[list[Package], list[str]]:
 def _npm_name_from_selector(selector: str) -> str:
     selector = selector.strip().strip('"')
     selector = selector.split(",", 1)[0].strip()
+    if "npm:" in selector:
+        # Yarn Berry protocol "name@npm:^1.2.3" or alias "alias@npm:real@^4".
+        prefix, remainder = selector.split("npm:", 1)
+        if "@" in remainder[1:]:
+            return remainder.rsplit("@", 1)[0]
+        return prefix.rstrip("@") or selector
     if selector.startswith("@"):
         index = selector.find("@", 1)
         return selector[:index] if index > 0 else selector
@@ -593,6 +613,11 @@ def _gemfile_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
             if version.endswith(suffix):
                 version = version[: -len(suffix)]
                 break
+        else:
+            if "-" in version:
+                suffix = version.split("-", 1)[1]
+                if any(suffix.startswith(platform) for platform in platforms):
+                    version = version.split("-", 1)[0]
         if "-" in version:
             skipped.append(f"{name} ({label}: unknown platform suffix in {raw_version!r})")
             continue
@@ -715,6 +740,24 @@ def load_dependencies_text(
             raise SourceError(f"{filename}: expected a JSON object")
         packages, skipped = _composer_parts(document, filename)
         return LoadedSource(packages, "composer.lock", None, tuple(skipped))
+    text_loaders = {
+        "poetry.lock": _load_poetry_lock,
+        "uv.lock": _load_uv_lock,
+        "pipfile.lock": _load_pipfile_lock,
+    }
+    if name in text_loaders:
+        # These lockfiles are self-contained, so an upload can be parsed without a project.
+        with tempfile.TemporaryDirectory() as directory:
+            temp_path = Path(directory) / name
+            temp_path.write_text(content, encoding="utf-8")
+            packages, skipped = text_loaders[name](temp_path)
+        skipped = [item.replace(str(temp_path), filename) for item in skipped]
+        return LoadedSource(packages, name, None, tuple(skipped))
+    if name == "pyproject.toml":
+        raise SourceError(
+            f"{filename}: pyproject.toml needs an installed environment to resolve ranges; "
+            "upload poetry.lock, uv.lock, Pipfile.lock or requirements.txt instead"
+        )
     packages = parse_requirements_text(content, allow_includes=False)
     return LoadedSource(packages, "requirements", None)
 
