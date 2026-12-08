@@ -156,6 +156,7 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         "fail_on: failOn.value",
         "not_checked",
         "height: 100vh",
+        "Rust and Ruby",
     ):
         assert token in page
 
