@@ -27,10 +27,13 @@ def parse_semver(version_str: str, allow_v_prefix: bool = False) -> tuple | None
         return None
     pre = tuple(match["pre"].split(".")) if match["pre"] else ()
     build = tuple(match["build"].split(".")) if match["build"] else ()
-    for token in (*pre, *build):
+    for token in pre:
         if not token:
             return None
         if token.isdigit() and len(token) > 1 and token.startswith("0"):
+            return None
+    for token in build:
+        if not token:
             return None
     return (int(match["major"]), int(match["minor"]), int(match["patch"]), pre)
 
@@ -60,6 +63,59 @@ def _compare_semver(left: tuple, right: tuple) -> int:
     return 0
 
 
+_RUBY_VERSION_RE = re.compile(
+    r"^[0-9]+(?:\.[0-9A-Za-z]+)*(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
+
+
+def _ruby_tokens(version: str) -> list[int | str] | None:
+    text = (version or "").strip()
+    if not _RUBY_VERSION_RE.match(text):
+        return None
+    text = text.replace("-", ".pre.")
+    tokens: list[int | str] = []
+    for part in text.split("."):
+        if not part:
+            return None
+        for match in re.finditer(r"\d+|[A-Za-z]+", part):
+            token = match.group()
+            tokens.append(int(token) if token.isdigit() else token.lower())
+    if not tokens or not isinstance(tokens[0], int):
+        return None
+    return tokens
+
+
+def _compare_rubygems(left: str, right: str) -> int | None:
+    a = _ruby_tokens(left)
+    b = _ruby_tokens(right)
+    if a is None or b is None:
+        return None
+    for index in range(max(len(a), len(b))):
+        x = a[index] if index < len(a) else None
+        y = b[index] if index < len(b) else None
+        if x is None:
+            if isinstance(y, str):
+                return 1
+            if y == 0:
+                continue
+            return -1
+        if y is None:
+            if isinstance(x, str):
+                return -1
+            if x == 0:
+                continue
+            return 1
+        if isinstance(x, int) and isinstance(y, int):
+            if x != y:
+                return -1 if x < y else 1
+        elif isinstance(x, str) and isinstance(y, str):
+            if x != y:
+                return -1 if x < y else 1
+        else:
+            return -1 if isinstance(x, str) else 1
+    return 0
+
+
 def _compare(left: str, right: str, ecosystem: str) -> int | None:
     if ecosystem == "PyPI":
         try:
@@ -67,12 +123,26 @@ def _compare(left: str, right: str, ecosystem: str) -> int | None:
         except InvalidVersion:
             return None
         return (a > b) - (a < b)
+    if ecosystem == "RubyGems":
+        return _compare_rubygems(left, right)
     prefix = ecosystem == "Go"
     a = parse_semver(left, allow_v_prefix=prefix)
     b = parse_semver(right, allow_v_prefix=prefix)
     if a is None or b is None:
         return None
     return _compare_semver(a, b)
+
+
+def _valid_version(version: str, ecosystem: str) -> bool:
+    if ecosystem == "PyPI":
+        try:
+            Version(version)
+        except InvalidVersion:
+            return False
+        return True
+    if ecosystem == "RubyGems":
+        return _ruby_tokens(version) is not None
+    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
 
 
 def fixed_version_for(
@@ -90,16 +160,6 @@ def fixed_version_for(
         return fallback
     ordered = sorted(candidates, key=cmp_to_key(lambda a, b: _compare(a, b, ecosystem) or 0))
     return ordered[0]
-
-
-def _valid_version(version: str, ecosystem: str) -> bool:
-    if ecosystem == "PyPI":
-        try:
-            Version(version)
-        except InvalidVersion:
-            return False
-        return True
-    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
 
 
 def is_version_affected(

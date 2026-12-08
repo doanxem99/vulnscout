@@ -8,10 +8,10 @@ from packaging.utils import canonicalize_name
 
 
 def normalize_name(name: str, ecosystem: str = "PyPI") -> str:
-    """Per-ecosystem package naming: PyPI canonical, npm lowercase, Go case-sensitive."""
-    if ecosystem == "Go":
+    """Per-ecosystem package naming: PyPI canonical, npm lowercase, Go/Ruby case-sensitive."""
+    if ecosystem in ("Go", "RubyGems"):
         return name.strip()
-    if ecosystem == "npm":
+    if ecosystem in ("npm", "crates.io"):
         return name.strip().lower()
     return canonicalize_name(name)
 

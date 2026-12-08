@@ -197,6 +197,37 @@ def test_api_ask_accepts_a_lockfile_filename(tmp_path: Path):
     assert any("GHSA" in citation for citation in data["citations"])
 
 
+def test_api_scans_cargo_and_gemfile(tmp_path: Path):
+    from vulnscout.models import Package as Pkg
+
+    store = OSVStore(tmp_path / "extra-api.db")
+    store.init_db()
+    data = json.loads(
+        (FIXTURES / "sources" / "osv_extra.json").read_text(encoding="utf-8")
+    )
+    store.upsert_advisories_from_osv_batch(
+        [
+            Pkg("time", "0.1.44", "time@0.1.44", ecosystem="crates.io"),
+            Pkg("rack", "2.2.3", "rack (2.2.3)", ecosystem="RubyGems"),
+        ],
+        data,
+    )
+    settings = Settings(mode="local", db_path=tmp_path / "extra-api.db")
+    client = TestClient(create_app(settings, store=store, llm_client=PromptAwareClient(settings)))
+
+    cargo = (FIXTURES / "sources" / "Cargo.lock").read_text(encoding="utf-8")
+    data = client.post(
+        "/scan", json={"requirements_text": cargo, "filename": "Cargo.lock"}
+    ).json()
+    assert any(f["ecosystem"] == "crates.io" for f in data["findings"])
+
+    gems = (FIXTURES / "sources" / "Gemfile.lock").read_text(encoding="utf-8")
+    data = client.post(
+        "/scan", json={"requirements_text": gems, "filename": "Gemfile.lock"}
+    ).json()
+    assert any(f["ecosystem"] == "RubyGems" for f in data["findings"])
+
+
 def test_api_ask_answers_with_citations(tmp_path: Path):
     app, _ = _app(tmp_path)
     client = TestClient(app)

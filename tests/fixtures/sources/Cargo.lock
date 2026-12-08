@@ -1,0 +1,33 @@
+version = 3
+
+[[package]]
+name = "demo-app"
+version = "0.1.0"
+
+[[package]]
+name = "time"
+version = "0.1.44"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "abc123"
+
+[[package]]
+name = "regex"
+version = "1.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "def456"
+
+[[package]]
+name = "serde"
+version = "1.0.0+001"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ghi789"
+
+[[package]]
+name = "private-crate"
+version = "1.2.3"
+source = "registry+https://private.example/index"
+checksum = "jkl012"
+
+[[package]]
+name = "local-crate"
+version = "0.2.0"

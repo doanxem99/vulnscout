@@ -252,6 +252,34 @@ def test_cli_scan_npm_and_go_from_lockfiles(tmp_path: Path, capsys):
     assert go_findings[0]["package"] == "golang.org/x/text"
 
 
+def test_cli_scans_cargo_lock_and_gemfile_lock(tmp_path: Path, capsys):
+    db = tmp_path / "extra-cli.db"
+    store = OSVStore(db)
+    store.init_db()
+    data = json.loads(
+        (Path(__file__).parent / "fixtures" / "sources" / "osv_extra.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    store.upsert_advisories_from_osv_batch(
+        [
+            Package("time", "0.1.44", "time@0.1.44", ecosystem="crates.io"),
+            Package("rack", "2.2.3", "rack (2.2.3)", ecosystem="RubyGems"),
+        ],
+        data,
+    )
+
+    cargo = Path(__file__).parent / "fixtures" / "sources" / "Cargo.lock"
+    assert main(["scan", "-r", str(cargo), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert any(f["ecosystem"] == "crates.io" for f in payload["findings"])
+
+    gems = Path(__file__).parent / "fixtures" / "sources" / "Gemfile.lock"
+    assert main(["scan", "-r", str(gems), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert any(f["ecosystem"] == "RubyGems" for f in payload["findings"])
+
+
 def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert main(["sync", "--db", str(tmp_path / "x.db")]) == 2
     assert "Nothing to do" in capsys.readouterr().err

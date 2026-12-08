@@ -13,8 +13,8 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## What it does
 
-- Reads Python and JavaScript dependency files and Go module checksums, and parses pinned
-  versions from each.
+- Reads Python, JavaScript, Go, Rust and Ruby dependency files and parses pinned versions
+  from each.
 - Matches each version against a local copy of the OSV vulnerability database in SQLite.
   Plain code does this comparison; no model is involved.
 - Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
@@ -100,7 +100,11 @@ falls back to CISA's official GitHub mirror and prints the source it used.
 | `uv.lock` | exact versions, workspace root skipped |
 | `Pipfile.lock` | `default` and `develop`, exact versions |
 | `package-lock.json` | npm v1, v2 and v3; exact versions, workspace and linked entries skipped |
-| `go.sum` | Go module paths and versions, `/go.mod` checksum lines ignored |
+| `yarn.lock` | yarn v1 and Berry; workspace entries skipped |
+| `pnpm-lock.yaml` | pnpm v5 and v9 package keys; peer suffixes stripped |
+| `go.sum` | Go module paths and versions, `/go.mod` checksum lines folded in |
+| `Cargo.lock` | crates.io packages; local and git packages skipped |
+| `Gemfile.lock` | RubyGems specs; platform suffixes stripped |
 | `--installed` | every distribution visible to the running interpreter |
 
 Unpinned and range versions resolve from the interpreter running VulnScout, and every
@@ -124,7 +128,11 @@ vulnscout sync -r pyproject.toml --kev        # any supported input works here t
 vulnscout scan -r requirements.txt            # ranked action list with sources
 vulnscout scan -r pyproject.toml              # same, from project metadata
 vulnscout scan -r package-lock.json           # npm lockfile
+vulnscout scan -r yarn.lock                   # yarn v1 or Berry
+vulnscout scan -r pnpm-lock.yaml              # pnpm
 vulnscout scan -r go.sum                      # Go module checksums
+vulnscout scan -r Cargo.lock                  # Rust crates
+vulnscout scan -r Gemfile.lock                # Ruby gems
 vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
@@ -212,8 +220,9 @@ model next to the app.
 
 ## Limits
 
-- Covers Python, npm and Go in version 1. Packages from other ecosystems, and npm or Go
-  dependencies without a lockfile or checksum file, are not scanned.
+- Covers Python, npm/yarn/pnpm, Go, Rust and Ruby in version 1. Composer and other
+  ecosystems are not scanned, and a language without a lockfile or checksum file is not
+  resolved for you.
 - Ranges and bare names are resolved from the environment running VulnScout, not by a
   dependency solver. Use a lockfile when you need authoritative versions.
 - "No match" means no published vulnerability as of the last data update. It does not mean
