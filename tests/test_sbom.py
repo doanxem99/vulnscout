@@ -95,6 +95,18 @@ def test_sbom_purls_for_npm_and_go():
     assert "ExternalRef: PACKAGE-MANAGER purl pkg:golang/golang.org/x/text@v0.3.7" in spdx
 
 
+def test_sbom_purl_for_composer():
+    package = Package(
+        "guzzlehttp/guzzle", "7.4.0", "guzzlehttp/guzzle 7.4.0", ecosystem="Packagist"
+    )
+    result = ScanResult([package], [], [], [])
+    document = cyclonedx_json(result, "0.7.0")
+    assert document["components"][0]["purl"] == (
+        "pkg:composer/guzzlehttp/guzzle@7.4.0"
+    )
+    assert "pkg:composer/guzzlehttp/guzzle@7.4.0" in spdx_text(result, "0.7.0")
+
+
 def test_sbom_purls_for_cargo_and_rubygems():
     packages = [
         Package("time", "0.1.44", "time@0.1.44", ecosystem="crates.io"),

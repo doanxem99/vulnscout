@@ -87,6 +87,43 @@ def test_dedupe_separates_ecosystems_for_the_same_name():
     assert {f.package.ecosystem for f in unique} == {"PyPI", "npm"}
 
 
+def test_packagist_versions_allow_short_and_four_part_ranges():
+    assert is_version_affected(
+        "10.0.0", (AffectedRange(introduced="10.0", fixed="10.4.2"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "1.2.3.3", (AffectedRange(introduced="0", fixed="1.2.3.4"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "1.2.3.4", (AffectedRange(introduced="0", fixed="1.2.3.4"),), "Packagist"
+    ) is False
+    assert is_version_affected(
+        "1.0.0-beta1", (AffectedRange(introduced="0", fixed="1.0.0"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "v1.2.3", (AffectedRange(introduced="0", fixed="1.2.4"),), "Packagist"
+    ) is True
+
+
+def test_match_packagist_advisories(tmp_path: Path):
+    store = OSVStore(tmp_path / "composer.db")
+    store.init_db()
+    data = json.loads(
+        (FIXTURES / "sources" / "osv_composer.json").read_text(encoding="utf-8")
+    )
+    package = Package(
+        "guzzlehttp/guzzle", "7.4.0", "guzzlehttp/guzzle 7.4.0", ecosystem="Packagist"
+    )
+    store.upsert_advisories_from_osv_batch([package], data)
+    findings = match_packages([package], store)
+    ids = {finding.advisory.id for finding in findings}
+    assert "GHSA-94pj-82f3-465w" in ids
+    patched = Package(
+        "guzzlehttp/guzzle", "9.0.0", "guzzlehttp/guzzle 9.0.0", ecosystem="Packagist"
+    )
+    assert match_packages([patched], store) == []
+
+
 def test_rubygems_ordering_edges_and_semver_build_metadata():
     from vulnscout.matching import parse_semver
 

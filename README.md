@@ -14,8 +14,8 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## What it does
 
-- Reads Python, JavaScript, Go, Rust and Ruby dependency files and parses pinned versions
-  from each.
+- Reads Python, JavaScript, Go, Rust, Ruby and PHP dependency files and parses pinned
+  versions from each.
 - Matches each version against a local copy of the OSV vulnerability database in SQLite.
   Plain code does this comparison; no model is involved.
 - Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
@@ -106,6 +106,7 @@ falls back to CISA's official GitHub mirror and prints the source it used.
 | `go.sum` | Go module paths and versions, `/go.mod` checksum lines folded in |
 | `Cargo.lock` | crates.io packages; local and git packages skipped |
 | `Gemfile.lock` | RubyGems specs; platform suffixes stripped |
+| `composer.lock` | Packagist packages and dev packages; branch versions skipped |
 | `--installed` | every distribution visible to the running interpreter |
 
 Unpinned and range versions resolve from the interpreter running VulnScout, and every
@@ -134,6 +135,7 @@ vulnscout scan -r pnpm-lock.yaml              # pnpm
 vulnscout scan -r go.sum                      # Go module checksums
 vulnscout scan -r Cargo.lock                  # Rust crates
 vulnscout scan -r Gemfile.lock                # Ruby gems
+vulnscout scan -r composer.lock               # PHP packages
 vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
@@ -221,9 +223,9 @@ model next to the app.
 
 ## Limits
 
-- Covers Python, npm/yarn/pnpm, Go, Rust and Ruby in version 1. Composer and other
-  ecosystems are not scanned, and a language without a lockfile or checksum file is not
-  resolved for you.
+- Covers Python, npm/yarn/pnpm, Go, Rust, Ruby and PHP in version 1. Other ecosystems
+  are not scanned, and a language without a lockfile or checksum file is not resolved
+  for you.
 - Ranges and bare names are resolved from the environment running VulnScout, not by a
   dependency solver. Use a lockfile when you need authoritative versions.
 - "No match" means no published vulnerability as of the last data update. It does not mean

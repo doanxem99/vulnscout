@@ -52,6 +52,55 @@ def test_load_dependencies_text_rejects_bad_npm_json():
         load_dependencies_text("{bad", "package-lock.json")
 
 
+def test_composer_malformed_sections_are_refused(tmp_path: Path):
+    from vulnscout.sources import SourceError, load_dependencies_text
+
+    with pytest.raises(SourceError, match="must be a list"):
+        load_dependencies_text('{"packages": "nope"}', "composer.lock")
+    with pytest.raises(SourceError, match="no packages"):
+        load_dependencies_text('{"aliases": []}', "composer.lock")
+
+
+def test_composer_accepts_short_and_four_part_versions(tmp_path: Path):
+    from vulnscout.sources import load_dependencies_text
+    import json as jsonlib
+
+    text = jsonlib.dumps(
+        {
+            "packages": [
+                {"name": "typo3/cms-core", "version": "10.0.0"},
+                {"name": "prestashop/prestashop", "version": "1.7.8.8"},
+                {"name": "vendor/dev", "version": "dev-main"},
+            ]
+        }
+    )
+    loaded = load_dependencies_text(text, "composer.lock")
+    versions = {(p.name, p.version) for p in loaded.packages}
+    assert ("typo3/cms-core", "10.0.0") in versions
+    assert ("prestashop/prestashop", "1.7.8.8") in versions
+    assert any("vendor/dev" in item for item in loaded.skipped)
+
+
+def test_composer_lock_parsing():
+    loaded = load_dependencies(FIXTURES / "composer.lock")
+    assert loaded.kind == "composer.lock"
+    packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
+    assert ("guzzlehttp/guzzle", "7.4.0", "Packagist") in packages
+    assert ("monolog/monolog", "2.9.1", "Packagist") in packages
+    assert ("symfony/console", "v6.4.0", "Packagist") in packages
+    assert ("phpunit/phpunit", "9.6.0", "Packagist") in packages
+    assert any("vendor/dev-main" in item for item in loaded.skipped)
+
+
+def test_load_dependencies_text_for_composer():
+    from vulnscout.sources import load_dependencies_text
+
+    text = (FIXTURES / "composer.lock").read_text(encoding="utf-8")
+    loaded = load_dependencies_text(text, "composer.lock")
+    assert loaded.kind == "composer.lock"
+    assert any(p.name == "guzzlehttp/guzzle" for p in loaded.packages)
+
+
 def test_cargo_lock_parsing():
     loaded = load_dependencies(FIXTURES / "Cargo.lock")
     assert loaded.kind == "Cargo.lock"

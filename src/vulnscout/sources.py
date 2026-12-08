@@ -14,7 +14,7 @@ from packaging.markers import InvalidMarker, Marker, default_environment
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.version import InvalidVersion, Version
 
-from vulnscout.matching import parse_semver
+from vulnscout.matching import parse_semver, valid_packagist_version
 from vulnscout.models import Package, normalize_name
 from vulnscout.parsing import parse_requirements, parse_requirements_text
 
@@ -622,6 +622,46 @@ def _load_gemfile_lock(path: Path) -> tuple[list[Package], list[str]]:
     return _gemfile_parts(text, str(path))
 
 
+def _composer_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
+    packages: list[Package] = []
+    skipped: list[str] = []
+    seen_section = False
+    for section in ("packages", "packages-dev"):
+        entries = document.get(section)
+        if entries is None:
+            continue
+        if not isinstance(entries, list):
+            raise SourceError(f"{label}: '{section}' must be a list")
+        seen_section = True
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("name"):
+                skipped.append(f"{section} entry ({label}: unsupported entry)")
+                continue
+            name = str(entry["name"])
+            version = str(entry.get("version", ""))
+            if not version or version.startswith("dev-"):
+                skipped.append(f"{name} ({label}: branch or missing version)")
+                continue
+            if not valid_packagist_version(version):
+                skipped.append(f"{name} ({label}: unsupported version {version!r})")
+                continue
+            packages.append(
+                Package(
+                    normalize_name(name, "Packagist"),
+                    version,
+                    f"{name} {version}",
+                    ecosystem="Packagist",
+                )
+            )
+    if not seen_section:
+        raise SourceError(f"{label}: no packages or packages-dev section")
+    return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _load_composer_lock(path: Path) -> tuple[list[Package], list[str]]:
+    return _composer_parts(_read_json(path), str(path))
+
+
 def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
     return _package_lock_from_document(_read_json(path), str(path))
 
@@ -666,6 +706,15 @@ def load_dependencies_text(
     if name == "gemfile.lock":
         packages, skipped = _gemfile_parts(content, filename)
         return LoadedSource(packages, "Gemfile.lock", None, tuple(skipped))
+    if name == "composer.lock":
+        try:
+            document = json.loads(content)
+        except ValueError as exc:
+            raise SourceError(f"{filename}: cannot read JSON: {exc}") from exc
+        if not isinstance(document, dict):
+            raise SourceError(f"{filename}: expected a JSON object")
+        packages, skipped = _composer_parts(document, filename)
+        return LoadedSource(packages, "composer.lock", None, tuple(skipped))
     packages = parse_requirements_text(content, allow_includes=False)
     return LoadedSource(packages, "requirements", None)
 
@@ -693,6 +742,9 @@ def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:
     if name == "gemfile.lock":
         packages, skipped = _load_gemfile_lock(path)
         return LoadedSource(packages, "Gemfile.lock", path, tuple(skipped))
+    if name == "composer.lock":
+        packages, skipped = _load_composer_lock(path)
+        return LoadedSource(packages, "composer.lock", path, tuple(skipped))
     parsers = {
         "pyproject.toml": ("pyproject", _load_pyproject),
         "poetry.lock": ("poetry.lock", _load_poetry_lock),

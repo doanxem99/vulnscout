@@ -11,7 +11,7 @@ def normalize_name(name: str, ecosystem: str = "PyPI") -> str:
     """Per-ecosystem package naming: PyPI canonical, npm lowercase, Go/Ruby case-sensitive."""
     if ecosystem in ("Go", "RubyGems"):
         return name.strip()
-    if ecosystem in ("npm", "crates.io"):
+    if ecosystem in ("npm", "crates.io", "Packagist"):
         return name.strip().lower()
     return canonicalize_name(name)
 
