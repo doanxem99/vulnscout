@@ -95,6 +95,21 @@ def test_sbom_purls_for_npm_and_go():
     assert "ExternalRef: PACKAGE-MANAGER purl pkg:golang/golang.org/x/text@v0.3.7" in spdx
 
 
+def test_sbom_purls_for_cargo_and_rubygems():
+    packages = [
+        Package("time", "0.1.44", "time@0.1.44", ecosystem="crates.io"),
+        Package("rack", "2.2.3", "rack (2.2.3)", ecosystem="RubyGems"),
+    ]
+    result = ScanResult(packages=packages, findings=[], explanations=[], no_match=[])
+    document = cyclonedx_json(result, "0.6.0")
+    purls = {component["purl"] for component in document["components"]}
+    assert "pkg:cargo/time@0.1.44" in purls
+    assert "pkg:gem/rack@2.2.3" in purls
+    spdx = spdx_text(result, "0.6.0")
+    assert "pkg:cargo/time@0.1.44" in spdx
+    assert "pkg:gem/rack@2.2.3" in spdx
+
+
 def test_purl_encodes_plus_and_lowercases_go_paths():
     package = Package(
         "github.com/BurntSushi/toml",

@@ -52,6 +52,71 @@ def test_load_dependencies_text_rejects_bad_npm_json():
         load_dependencies_text("{bad", "package-lock.json")
 
 
+def test_cargo_lock_parsing():
+    loaded = load_dependencies(FIXTURES / "Cargo.lock")
+    assert loaded.kind == "Cargo.lock"
+    packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
+    assert ("time", "0.1.44", "crates.io") in packages
+    assert ("regex", "1.5.4", "crates.io") in packages
+    assert any("demo-app" in item for item in loaded.skipped)
+    assert any("local-crate" in item for item in loaded.skipped)
+
+
+def test_gemfile_lock_parsing():
+    loaded = load_dependencies(FIXTURES / "Gemfile.lock")
+    assert loaded.kind == "Gemfile.lock"
+    packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
+    assert ("rack", "2.2.3", "RubyGems") in packages
+    assert ("rake", "13.0.6", "RubyGems") in packages
+    assert ("concurrent-ruby", "1.2.3", "RubyGems") in packages
+    assert ("nokogiri", "1.16.0", "RubyGems") in packages
+    assert ("rack", "2.2", "RubyGems") not in packages
+
+
+def test_load_dependencies_text_for_cargo_and_gemfile():
+    from vulnscout.sources import load_dependencies_text
+
+    cargo = (FIXTURES / "Cargo.lock").read_text(encoding="utf-8")
+    assert load_dependencies_text(cargo, "Cargo.lock").kind == "Cargo.lock"
+    gems = (FIXTURES / "Gemfile.lock").read_text(encoding="utf-8")
+    assert load_dependencies_text(gems, "Gemfile.lock").kind == "Gemfile.lock"
+
+
+def test_yarn_lock_v1_and_berry():
+    v1 = load_dependencies(FIXTURES / "yarn.v1.lock")
+    assert v1.kind == "yarn.lock"
+    v1_packages = {(p.name, p.version, p.ecosystem) for p in v1.packages}
+    assert ("lodash", "4.17.20", "npm") in v1_packages
+    assert ("@babel/core", "7.24.0", "npm") in v1_packages
+    assert ("left-pad", "1.3.0", "npm") in v1_packages
+    assert any("local-pkg" in item for item in v1.skipped)
+
+    berry = load_dependencies(FIXTURES / "yarn.berry.lock")
+    berry_packages = {(p.name, p.version) for p in berry.packages}
+    assert ("lodash", "4.17.20") in berry_packages
+    assert ("@babel/core", "7.24.0") in berry_packages
+    assert any("workspace" in item for item in berry.skipped)
+
+
+def test_pnpm_lock_parsing():
+    loaded = load_dependencies(FIXTURES / "pnpm-lock.yaml")
+    assert loaded.kind == "pnpm-lock.yaml"
+    packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
+    assert ("lodash", "4.17.20", "npm") in packages
+    assert ("@babel/core", "7.24.0", "npm") in packages
+    assert ("left-pad", "1.3.0", "npm") in packages
+    assert any("local-pkg" in item for item in loaded.skipped)
+
+
+def test_load_dependencies_text_for_yarn_and_pnpm():
+    from vulnscout.sources import load_dependencies_text
+
+    text = (FIXTURES / "yarn.v1.lock").read_text(encoding="utf-8")
+    assert load_dependencies_text(text, "yarn.lock").kind == "yarn.lock"
+    pnpm_text = (FIXTURES / "pnpm-lock.yaml").read_text(encoding="utf-8")
+    assert load_dependencies_text(pnpm_text, "pnpm-lock.yaml").kind == "pnpm-lock.yaml"
+
+
 def test_load_package_lock_v3_and_v1():
     v3 = load_dependencies(FIXTURES / "package-lock.v3.json")
     assert v3.kind == "package-lock.json"

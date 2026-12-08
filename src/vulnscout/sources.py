@@ -375,6 +375,223 @@ def _go_sum_from_text(text: str, path: str) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
+def _npm_name_from_selector(selector: str) -> str:
+    selector = selector.strip().strip('"')
+    selector = selector.split(",", 1)[0].strip()
+    if selector.startswith("@"):
+        index = selector.find("@", 1)
+        return selector[:index] if index > 0 else selector
+    return selector.split("@", 1)[0]
+
+
+def _yarn_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
+    lines = text.splitlines()
+    packages: list[Package] = []
+    skipped: list[str] = []
+    current: str | None = None
+    version: str | None = None
+
+    def flush() -> None:
+        nonlocal current, version
+        if current is None:
+            return
+        if version is None:
+            skipped.append(f"{current} ({label}: no locked version)")
+        elif parse_semver(version) is None:
+            skipped.append(f"{current} ({label}: non-SemVer version {version!r})")
+        else:
+            name = _npm_name_from_selector(current)
+            packages.append(
+                Package(
+                    normalize_name(name, "npm"),
+                    version,
+                    f"{name}@{version}",
+                    ecosystem="npm",
+                )
+            )
+        current = None
+        version = None
+
+    for raw in lines:
+        if not raw.strip():
+            continue
+        if not raw.startswith((" ", "\t")):
+            flush()
+            stripped = raw.strip()
+            if stripped == "__metadata:" or stripped.startswith("#"):
+                continue
+            if stripped.endswith(":"):
+                key = stripped[:-1].strip()
+                if not key:
+                    continue
+                if any(marker in key for marker in ("workspace:", "file:", "link:", "portal:")):
+                    skipped.append(f"{key} ({label}: workspace or linked dependency)")
+                    continue
+                current = key
+            continue
+        if current is not None and version is None:
+            stripped = raw.strip()
+            match = re.match(r'version\s+"([^"]+)"$', stripped) or re.match(
+                r'version:\s*"?([^"\s]+)"?$', stripped
+            )
+            if match:
+                version = match.group(1)
+    flush()
+    return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _pnpm_key(key: str) -> tuple[str, str] | None:
+    text = key.strip().strip("'\"")
+    text = re.sub(r"\(.*\)$", "", text)
+    if not text or text.startswith("."):
+        return None
+    if text.startswith("/"):
+        body = text[1:]
+        if "/" in body:
+            name, version = body.rsplit("/", 1)
+            return name, version
+        text = body
+    if "@" not in text:
+        return None
+    name, version = text.rsplit("@", 1)
+    return name, version
+
+
+def _pnpm_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
+    packages: list[Package] = []
+    skipped: list[str] = []
+    in_packages = False
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            in_packages = raw.strip() == "packages:"
+            continue
+        if not in_packages or indent != 2 or not raw.rstrip().endswith(":"):
+            continue
+        key = raw.strip()[:-1]
+        parsed = _pnpm_key(key)
+        if parsed is None:
+            skipped.append(f"{key} ({label}: unsupported package key)")
+            continue
+        name, version = parsed
+        if any(marker in key for marker in ("file:", "link:", "workspace:")):
+            skipped.append(f"{name} ({label}: workspace or linked dependency)")
+            continue
+        if parse_semver(version) is None:
+            skipped.append(f"{name} ({label}: non-SemVer version {version!r})")
+            continue
+        packages.append(
+            Package(
+                normalize_name(name, "npm"),
+                version,
+                f"{name}@{version}",
+                ecosystem="npm",
+            )
+        )
+    return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _load_yarn_lock(path: Path) -> tuple[list[Package], list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    return _yarn_parts(text, str(path))
+
+
+def _load_pnpm_lock(path: Path) -> tuple[list[Package], list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    return _pnpm_parts(text, str(path))
+
+
+def _cargo_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
+    packages: list[Package] = []
+    skipped: list[str] = []
+    for entry in document.get("package") or []:
+        if not isinstance(entry, dict) or not entry.get("name"):
+            continue
+        name = str(entry["name"])
+        source = str(entry.get("source", ""))
+        if not source.startswith("registry+"):
+            skipped.append(f"{name} ({label}: local or git package)")
+            continue
+        version = str(entry.get("version", ""))
+        if parse_semver(version) is None:
+            skipped.append(f"{name} ({label}: non-SemVer version {version!r})")
+            continue
+        packages.append(
+            Package(
+                normalize_name(name, "PyPI"),
+                version,
+                f"{name}@{version}",
+                ecosystem="crates.io",
+            )
+        )
+    return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _gemfile_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
+    packages: list[Package] = []
+    skipped: list[str] = []
+    in_gem = False
+    in_specs = False
+    for raw in text.splitlines():
+        if not raw.strip():
+            continue
+        if not raw.startswith(" "):
+            in_gem = raw.strip() == "GEM"
+            in_specs = False
+            continue
+        if not in_gem:
+            continue
+        stripped = raw.strip()
+        if stripped == "specs:":
+            in_specs = True
+            continue
+        if not in_specs:
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent != 4:
+            continue
+        match = re.match(r"([A-Za-z0-9_.\-]+) \(([^)]+)\)", stripped)
+        if not match:
+            skipped.append(f"{stripped} ({label}: unsupported spec line)")
+            continue
+        name, version = match.group(1), match.group(2)
+        platform = re.match(r"^([0-9][0-9A-Za-z.\-]*?)-(x86_64|arm64|aarch64|universal|java|mswin|mingw|ruby|x64|arm|linux|darwin)", version)
+        if platform:
+            version = platform.group(1)
+        if not re.match(r"^[0-9][0-9A-Za-z.\-]*$", version):
+            skipped.append(f"{name} ({label}: unsupported version {version!r})")
+            continue
+        packages.append(
+            Package(
+                normalize_name(name, "PyPI"),
+                version,
+                f"{name} ({version})",
+                ecosystem="RubyGems",
+            )
+        )
+    return _dedupe(packages), list(dict.fromkeys(skipped))
+
+
+def _load_cargo_lock(path: Path) -> tuple[list[Package], list[str]]:
+    return _cargo_parts(_read_toml(path), str(path))
+
+
+def _load_gemfile_lock(path: Path) -> tuple[list[Package], list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    return _gemfile_parts(text, str(path))
+
+
 def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
     return _package_lock_from_document(_read_json(path), str(path))
 
@@ -400,9 +617,25 @@ def load_dependencies_text(
             raise SourceError(f"{filename}: expected a JSON object")
         packages, skipped = _package_lock_from_document(document, filename)
         return LoadedSource(packages, "package-lock.json", None, tuple(skipped))
+    if name.startswith("yarn") and name.endswith(".lock"):
+        packages, skipped = _yarn_parts(content, filename)
+        return LoadedSource(packages, "yarn.lock", None, tuple(skipped))
+    if name.startswith("pnpm-lock") and name.endswith((".yaml", ".yml")):
+        packages, skipped = _pnpm_parts(content, filename)
+        return LoadedSource(packages, "pnpm-lock.yaml", None, tuple(skipped))
     if name == "go.sum":
         packages, skipped = _go_sum_from_text(content, filename)
         return LoadedSource(packages, "go.sum", None, tuple(skipped))
+    if name == "cargo.lock":
+        try:
+            document = tomllib.loads(content)
+        except tomllib.TOMLDecodeError as exc:
+            raise SourceError(f"{filename}: cannot read TOML: {exc}") from exc
+        packages, skipped = _cargo_parts(document, filename)
+        return LoadedSource(packages, "Cargo.lock", None, tuple(skipped))
+    if name == "gemfile.lock":
+        packages, skipped = _gemfile_parts(content, filename)
+        return LoadedSource(packages, "Gemfile.lock", None, tuple(skipped))
     packages = parse_requirements_text(content, allow_includes=False)
     return LoadedSource(packages, "requirements", None)
 
@@ -415,9 +648,21 @@ def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:
     if name.startswith("package-lock") and name.endswith(".json"):
         packages, skipped = _load_package_lock(path)
         return LoadedSource(packages, "package-lock.json", path, tuple(skipped))
+    if name.startswith("yarn") and name.endswith(".lock"):
+        packages, skipped = _load_yarn_lock(path)
+        return LoadedSource(packages, "yarn.lock", path, tuple(skipped))
+    if name.startswith("pnpm-lock") and name.endswith((".yaml", ".yml")):
+        packages, skipped = _load_pnpm_lock(path)
+        return LoadedSource(packages, "pnpm-lock.yaml", path, tuple(skipped))
     if name == "go.sum":
         packages, skipped = _load_go_sum(path)
         return LoadedSource(packages, "go.sum", path, tuple(skipped))
+    if name == "cargo.lock":
+        packages, skipped = _load_cargo_lock(path)
+        return LoadedSource(packages, "Cargo.lock", path, tuple(skipped))
+    if name == "gemfile.lock":
+        packages, skipped = _load_gemfile_lock(path)
+        return LoadedSource(packages, "Gemfile.lock", path, tuple(skipped))
     parsers = {
         "pyproject.toml": ("pyproject", _load_pyproject),
         "poetry.lock": ("poetry.lock", _load_poetry_lock),

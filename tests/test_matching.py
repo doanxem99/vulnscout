@@ -38,6 +38,31 @@ def test_semver_matching_npm_and_go():
     assert parse_semver("1.2") is None
 
 
+def test_match_crates_and_rubygems_advisories(tmp_path: Path):
+    store = OSVStore(tmp_path / "extra.db")
+    store.init_db()
+    data = json.loads(
+        (FIXTURES / "sources" / "osv_extra.json").read_text(encoding="utf-8")
+    )
+    packages = [
+        Package("time", "0.1.44", "time@0.1.44", ecosystem="crates.io"),
+        Package("rack", "2.2.3", "rack (2.2.3)", ecosystem="RubyGems"),
+    ]
+    store.upsert_advisories_from_osv_batch(packages, data)
+    findings = match_packages(packages, store)
+    crates = [f for f in findings if f.package.ecosystem == "crates.io"]
+    gems = [f for f in findings if f.package.ecosystem == "RubyGems"]
+    assert crates
+    assert any(
+        "CVE-2020-26235" in finding.advisory.aliases or "CVE-2020-26235" == finding.advisory.id
+        for finding in crates
+    )
+    assert gems
+    gem_ids = {f.advisory.id for f in gems}
+    assert "GHSA-5v64-555j-wjxm" in gem_ids
+    assert all(f.package.name == "rack" for f in gems)
+
+
 def test_fixed_version_for_semver_branches():
     ranges = (
         AffectedRange(introduced="1.0.0", fixed="1.2.0"),
@@ -60,6 +85,21 @@ def test_dedupe_separates_ecosystems_for_the_same_name():
     )
     unique = _dedupe([pypi, npm])
     assert {f.package.ecosystem for f in unique} == {"PyPI", "npm"}
+
+
+def test_crates_and_rubygems_matching():
+    crates_range = (AffectedRange(introduced="0", fixed="0.2.23"),)
+    assert is_version_affected("0.1.44", crates_range, ecosystem="crates.io") is True
+    assert is_version_affected("0.2.23", crates_range, ecosystem="crates.io") is False
+    assert is_version_affected("0.2.23-rc.1", crates_range, ecosystem="crates.io") is True
+
+    ruby_range = (AffectedRange(introduced="0", fixed="2.2.25"),)
+    assert is_version_affected("2.2.3", ruby_range, ecosystem="RubyGems") is True
+    assert is_version_affected("2.2.25", ruby_range, ecosystem="RubyGems") is False
+    assert is_version_affected("2.2.25.pre", ruby_range, ecosystem="RubyGems") is True
+    assert is_version_affected("2.2.0.a", ruby_range, ecosystem="RubyGems") is True
+    assert is_version_affected("not-a-version!", ruby_range, ecosystem="RubyGems") is False
+    assert fixed_version_for("2.2.3", ruby_range, ecosystem="RubyGems") == "2.2.25"
 
 
 def test_affected_range_semantics_introduced_fixed_last_affected():

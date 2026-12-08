@@ -60,6 +60,44 @@ def _compare_semver(left: tuple, right: tuple) -> int:
     return 0
 
 
+def _ruby_tokens(version: str) -> list[int | str] | None:
+    tokens: list[int | str] = []
+    for part in re.split(r"[.\-]", (version or "").strip()):
+        if not part:
+            continue
+        for match in re.finditer(r"\d+|[A-Za-z]+", part):
+            token = match.group()
+            tokens.append(int(token) if token.isdigit() else token.lower())
+    if not tokens or not isinstance(tokens[0], int):
+        return None
+    return tokens
+
+
+def _compare_rubygems(left: str, right: str) -> int | None:
+    a = _ruby_tokens(left)
+    b = _ruby_tokens(right)
+    if a is None or b is None:
+        return None
+    for index in range(max(len(a), len(b))):
+        x = a[index] if index < len(a) else None
+        y = b[index] if index < len(b) else None
+        if x is None and y is None:
+            return 0
+        if x is None:
+            return 1 if isinstance(y, str) else (-1 if y != 0 else 0)
+        if y is None:
+            return -1 if isinstance(x, str) else (1 if x != 0 else 0)
+        if isinstance(x, int) and isinstance(y, int):
+            if x != y:
+                return -1 if x < y else 1
+        elif isinstance(x, str) and isinstance(y, str):
+            if x != y:
+                return -1 if x < y else 1
+        else:
+            return -1 if isinstance(x, str) else 1
+    return 0
+
+
 def _compare(left: str, right: str, ecosystem: str) -> int | None:
     if ecosystem == "PyPI":
         try:
@@ -67,12 +105,26 @@ def _compare(left: str, right: str, ecosystem: str) -> int | None:
         except InvalidVersion:
             return None
         return (a > b) - (a < b)
+    if ecosystem == "RubyGems":
+        return _compare_rubygems(left, right)
     prefix = ecosystem == "Go"
     a = parse_semver(left, allow_v_prefix=prefix)
     b = parse_semver(right, allow_v_prefix=prefix)
     if a is None or b is None:
         return None
     return _compare_semver(a, b)
+
+
+def _valid_version(version: str, ecosystem: str) -> bool:
+    if ecosystem == "PyPI":
+        try:
+            Version(version)
+        except InvalidVersion:
+            return False
+        return True
+    if ecosystem == "RubyGems":
+        return _ruby_tokens(version) is not None
+    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
 
 
 def fixed_version_for(
@@ -90,16 +142,6 @@ def fixed_version_for(
         return fallback
     ordered = sorted(candidates, key=cmp_to_key(lambda a, b: _compare(a, b, ecosystem) or 0))
     return ordered[0]
-
-
-def _valid_version(version: str, ecosystem: str) -> bool:
-    if ecosystem == "PyPI":
-        try:
-            Version(version)
-        except InvalidVersion:
-            return False
-        return True
-    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
 
 
 def is_version_affected(

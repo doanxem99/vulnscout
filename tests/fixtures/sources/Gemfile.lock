@@ -1,0 +1,19 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    concurrent-ruby (1.2.3)
+    rack (2.2.3)
+      concurrent-ruby (>= 1.0)
+    rake (13.0.6)
+    nokogiri (1.16.0-x86_64-linux)
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  rack (~> 2.2)
+  rake
+
+BUNDLED WITH
+   2.4.10

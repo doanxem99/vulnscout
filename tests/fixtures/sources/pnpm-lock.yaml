@@ -1,0 +1,25 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+  .:
+    dependencies:
+      lodash:
+        specifier: ^4.17.20
+        version: 4.17.20
+
+packages:
+  lodash@4.17.20:
+    resolution: {integrity: sha512-abc}
+  '@babel/core@7.24.0':
+    resolution: {integrity: sha512-def}
+  left-pad@1.3.0(react@18.0.0):
+    resolution: {integrity: sha512-ghi}
+  local-pkg@file:../local:
+    resolution: {directory: ../local, type: directory}
+
+snapshots:
+  lodash@4.17.20: {}

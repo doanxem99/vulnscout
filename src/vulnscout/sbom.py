@@ -21,7 +21,13 @@ _SEVERITY = {
 }
 
 
-_PURL_TYPE = {"PyPI": "pypi", "npm": "npm", "Go": "golang"}
+_PURL_TYPE = {
+    "PyPI": "pypi",
+    "npm": "npm",
+    "Go": "golang",
+    "crates.io": "cargo",
+    "RubyGems": "gem",
+}
 
 
 def _purl(package: Package) -> str:
