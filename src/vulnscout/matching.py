@@ -85,11 +85,7 @@ def _ruby_tokens(version: str) -> list[int | str] | None:
     return tokens
 
 
-def _compare_rubygems(left: str, right: str) -> int | None:
-    a = _ruby_tokens(left)
-    b = _ruby_tokens(right)
-    if a is None or b is None:
-        return None
+def _compare_token_lists(a: list, b: list) -> int:
     for index in range(max(len(a), len(b))):
         x = a[index] if index < len(a) else None
         y = b[index] if index < len(b) else None
@@ -116,6 +112,25 @@ def _compare_rubygems(left: str, right: str) -> int | None:
     return 0
 
 
+def _compare_rubygems(left: str, right: str) -> int | None:
+    a = _ruby_tokens(left)
+    b = _ruby_tokens(right)
+    if a is None or b is None:
+        return None
+    return _compare_token_lists(a, b)
+
+
+def _packagist_tokens(version: str) -> list[int | str] | None:
+    text = (version or "").strip()
+    if text.startswith("v"):
+        text = text[1:]
+    return _ruby_tokens(text)
+
+
+def valid_packagist_version(version: str) -> bool:
+    return _packagist_tokens(version) is not None
+
+
 def _compare(left: str, right: str, ecosystem: str) -> int | None:
     if ecosystem == "PyPI":
         try:
@@ -123,9 +138,13 @@ def _compare(left: str, right: str, ecosystem: str) -> int | None:
         except InvalidVersion:
             return None
         return (a > b) - (a < b)
-    if ecosystem == "RubyGems":
-        return _compare_rubygems(left, right)
-    prefix = ecosystem in ("Go", "Packagist")
+    if ecosystem in ("RubyGems", "Packagist"):
+        a = _ruby_tokens(left) if ecosystem == "RubyGems" else _packagist_tokens(left)
+        b = _ruby_tokens(right) if ecosystem == "RubyGems" else _packagist_tokens(right)
+        if a is None or b is None:
+            return None
+        return _compare_token_lists(a, b)
+    prefix = ecosystem == "Go"
     a = parse_semver(left, allow_v_prefix=prefix)
     b = parse_semver(right, allow_v_prefix=prefix)
     if a is None or b is None:
@@ -142,9 +161,9 @@ def _valid_version(version: str, ecosystem: str) -> bool:
         return True
     if ecosystem == "RubyGems":
         return _ruby_tokens(version) is not None
-    return (
-        parse_semver(version, allow_v_prefix=ecosystem in ("Go", "Packagist")) is not None
-    )
+    if ecosystem == "Packagist":
+        return _packagist_tokens(version) is not None
+    return parse_semver(version, allow_v_prefix=ecosystem == "Go") is not None
 
 
 def fixed_version_for(

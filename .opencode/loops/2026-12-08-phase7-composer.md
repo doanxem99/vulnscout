@@ -11,3 +11,4 @@ Log:
 - [1] act: Packagist naming, SemVer dispatch, composer parser, purls, fixtures, docs, 0.7.0 | observe: 184 passed; live sync 15 advisories, scan 14 findings, composer purls | check: green
 Stop reason:
 Degraded: none
+Review: 2 findings, 1 P1 fixed (Composer short/four-part ranges, validated sections); 187 tests pass.

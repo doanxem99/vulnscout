@@ -87,6 +87,24 @@ def test_dedupe_separates_ecosystems_for_the_same_name():
     assert {f.package.ecosystem for f in unique} == {"PyPI", "npm"}
 
 
+def test_packagist_versions_allow_short_and_four_part_ranges():
+    assert is_version_affected(
+        "10.0.0", (AffectedRange(introduced="10.0", fixed="10.4.2"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "1.2.3.3", (AffectedRange(introduced="0", fixed="1.2.3.4"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "1.2.3.4", (AffectedRange(introduced="0", fixed="1.2.3.4"),), "Packagist"
+    ) is False
+    assert is_version_affected(
+        "1.0.0-beta1", (AffectedRange(introduced="0", fixed="1.0.0"),), "Packagist"
+    ) is True
+    assert is_version_affected(
+        "v1.2.3", (AffectedRange(introduced="0", fixed="1.2.4"),), "Packagist"
+    ) is True
+
+
 def test_match_packagist_advisories(tmp_path: Path):
     store = OSVStore(tmp_path / "composer.db")
     store.init_db()

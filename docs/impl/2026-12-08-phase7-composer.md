@@ -24,6 +24,13 @@ Goal: `composer.lock` scans match OSV Packagist advisories with `pkg:composer` p
 
 ## Risks
 
-- `shortcut:` Composer version normalisation is SemVer plus an optional `v`; four-part or
-  stability-suffixed versions outside that become `Not checked` rather than guessed.
+- `shortcut:` Composer version normalisation is SemVer plus an optional `v`; branch versions
+  (`dev-*`) become `Not checked`, not guessed.
 - `composer.json` alone is not supported; a lockfile is required.
+
+## Review round
+
+Independent review: 2 findings, 0 P0, 1 P1. Fixed: Packagist ranges with short (`10.0`) and
+four-part (`1.2.3.4`) endpoints now compare with a Composer-aware token ordering, including
+`v` prefixes and prereleases; composer sections must be lists and at least one must exist,
+otherwise `SourceError` instead of a silent empty scan. 187 tests pass; live smoke unchanged.
