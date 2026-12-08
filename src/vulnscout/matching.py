@@ -210,20 +210,21 @@ def is_version_affected(
     return False
 
 
-def _dedupe_key(advisory: Advisory) -> tuple[str, str, str]:
+def _dedupe_key(advisory: Advisory, version: str) -> tuple[str, str, str, str]:
     cves = sorted(a for a in advisory.aliases if a.startswith("CVE-"))
     return (
         advisory.package_ecosystem,
         normalize_name(advisory.package_name, advisory.package_ecosystem),
+        version,
         cves[0] if cves else advisory.id,
     )
 
 
 def _dedupe(findings: list[Finding]) -> list[Finding]:
     """OSV carries the same CVE as GHSA and PYSEC records; keep the richest one."""
-    best: dict[tuple[str, str, str], Finding] = {}
+    best: dict[tuple[str, str, str, str], Finding] = {}
     for finding in findings:
-        key = _dedupe_key(finding.advisory)
+        key = _dedupe_key(finding.advisory, finding.package.version)
         current = best.get(key)
         if current is None:
             best[key] = finding
@@ -239,8 +240,11 @@ def _dedupe(findings: list[Finding]) -> list[Finding]:
 
 def match_packages(packages: list[Package], store: OSVStore) -> list[Finding]:
     findings: list[Finding] = []
+    advisories_by_package = store.get_advisories_for_packages(packages)
+    kev = store.kev_ids()
     for package in packages:
-        for advisory in store.get_advisories_for_package(package.name, package.ecosystem):
+        key = (package.ecosystem, normalize_name(package.name, package.ecosystem))
+        for advisory in advisories_by_package.get(key, ()):
             if not advisory.affected_ranges:
                 continue
             if is_version_affected(package.version, advisory.affected_ranges, package.ecosystem):
@@ -259,7 +263,7 @@ def match_packages(packages: list[Package], store: OSVStore) -> list[Finding]:
                     Finding(
                         package=package,
                         advisory=finding_advisory,
-                        in_kev=store.is_in_kev(finding_advisory),
+                        in_kev=bool({advisory.id, *advisory.aliases} & kev),
                     )
                 )
     return _dedupe(findings)

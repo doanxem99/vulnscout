@@ -158,6 +158,9 @@ def spdx_text(result: ScanResult, tool_version: str) -> str:
             f"PackageVersion: {package.version}",
             "PackageDownloadLocation: NOASSERTION",
             "FilesAnalyzed: false",
+            "PackageLicenseConcluded: NOASSERTION",
+            "PackageLicenseDeclared: NOASSERTION",
+            "PackageCopyrightText: NOASSERTION",
             f"ExternalRef: PACKAGE-MANAGER purl {_purl(package)}",
         ]
         findings = findings_by_component.get(

@@ -27,8 +27,8 @@ repository.
 3. Tag and push:
 
    ```bash
-   git tag -a v0.5.2 -m "VulnScout 0.5.2"
-   git push origin v0.5.2
+   git tag -a v0.8.0 -m "VulnScout 0.8.0"
+   git push origin v0.8.0
    ```
 
 4. The `Release` workflow builds the sdist and wheel, runs `twine check`, and publishes with
@@ -36,7 +36,7 @@ repository.
 5. Verify:
 
    ```bash
-   pip download vulnscout==0.5.2 --no-deps -d /tmp/vulnscout-release
+   pip download vulnscout==0.8.0 --no-deps -d /tmp/vulnscout-release
    ```
 
 ## After the first publish

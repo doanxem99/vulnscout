@@ -387,6 +387,57 @@ def test_malformed_lockfiles_raise_source_errors(tmp_path: Path):
         load_dependencies(bad_json)
 
 
+def test_resolved_version_must_satisfy_the_declared_range(tmp_path: Path):
+    project = tmp_path / "pyproject.toml"
+    project.write_text(
+        '[project]\nname = "x"\ndependencies = ["flask>=3.0"]\n', encoding="utf-8"
+    )
+    with pytest.raises(SourceError, match="does not satisfy"):
+        load_dependencies(project, fake({"flask": "1.0.0"}))
+
+
+def test_yarn_alias_resolves_to_the_real_package():
+    from vulnscout.sources import _npm_name_from_selector
+
+    assert _npm_name_from_selector("myalias@npm:lodash@^4.17.20") == "lodash"
+    assert _npm_name_from_selector("myalias@npm:@scope/pkg@^1.2.3") == "@scope/pkg"
+    assert _npm_name_from_selector("lodash@^4.17.20") == "lodash"
+
+
+def test_text_upload_parses_poetry_uv_and_pipfile(tmp_path: Path):
+    from vulnscout.sources import load_dependencies_text
+
+    for name in ("poetry.lock", "uv.lock", "Pipfile.lock"):
+        text = (FIXTURES / name).read_text(encoding="utf-8")
+        loaded = load_dependencies_text(text, name)
+        assert loaded.kind == name.lower()
+        assert loaded.packages
+
+
+def test_text_upload_rejects_pyproject_with_a_clear_message():
+    from vulnscout.sources import load_dependencies_text
+
+    with pytest.raises(SourceError, match="needs an installed environment"):
+        load_dependencies_text("[project]\nname = 'x'\n", "pyproject.toml")
+
+
+def test_gemfile_platform_suffix_with_extra_tokens_is_stripped():
+    from vulnscout.sources import _gemfile_parts
+
+    text = (
+        "PLATFORMS\n"
+        "  x86_64-linux\n"
+        "\n"
+        "GEM\n"
+        "  remote: https://rubygems.org/\n"
+        "  specs:\n"
+        "    nokogiri (1.19.6-x86_64-linux-gnu)\n"
+    )
+    packages, skipped = _gemfile_parts(text, "Gemfile.lock")
+    assert [(p.name, p.version) for p in packages] == [("nokogiri", "1.19.6")]
+    assert skipped == []
+
+
 def test_scan_installed_marks_provenance_and_dedupes():
     distributions = [
         SimpleNamespace(metadata={"Name": "requests"}, version="2.25.0"),

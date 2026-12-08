@@ -13,16 +13,18 @@ from pathlib import Path
 import httpx
 from packaging.version import InvalidVersion, Version
 
+from vulnscout import __version__
 from vulnscout.config import DEFAULT_KEV_URL
 from vulnscout.models import Advisory, AffectedRange, Package, normalize_name
 
 OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
-USER_AGENT = "VulnScout/0.1 (local Python dependency scanner)"
+USER_AGENT = f"VulnScout/{__version__} (local Python dependency scanner)"
 KEV_FALLBACK_URL = (
     "https://raw.githubusercontent.com/cisagov/kev-data/main/"
     "known_exploited_vulnerabilities.json"
 )
+MAX_QUERY_PAGES = 100
 
 _AV = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}
 _AC = {"L": 0.77, "H": 0.44}
@@ -83,6 +85,8 @@ def _lowest_fixed(ranges: tuple[AffectedRange, ...]) -> str | None:
     fixed = [r.fixed for r in ranges if r.fixed]
     if not fixed:
         return None
+    # shortcut: PEP 440 ordering for every ecosystem; findings use the per-ecosystem
+    # nearest fix from matching.fixed_version_for, so this is only the listed fallback.
     try:
         return str(min(fixed, key=Version))
     except InvalidVersion:
@@ -244,12 +248,37 @@ class OSVStore:
             response = client.post(OSV_BATCH_URL, json=body)
             response.raise_for_status()
             data = response.json()
-            stored = self._store_full_records(client, packages, data["results"])
-            self._reconcile_stale(client, packages, data["results"], existing)
+            results = self._fetch_remaining_pages(client, body["queries"], data["results"])
+            stored = self._store_full_records(client, packages, results)
+            self._reconcile_stale(client, packages, results, existing)
             return stored
         finally:
             if owned:
                 client.close()
+
+    def _fetch_remaining_pages(
+        self, client: httpx.Client, queries: list[dict], results: list[dict]
+    ) -> list[dict]:
+        """querybatch pages at 1,000 vulnerabilities; follow the token or miss findings."""
+        for index, result in enumerate(results):
+            seen_tokens: set[str] = set()
+            pages = 0
+            while result.get("next_page_token"):
+                token = str(result["next_page_token"])
+                if token in seen_tokens or pages >= MAX_QUERY_PAGES:
+                    break
+                seen_tokens.add(token)
+                pages += 1
+                query = dict(queries[index])
+                query["page_token"] = token
+                page_response = client.post(OSV_BATCH_URL, json={"queries": [query]})
+                page_response.raise_for_status()
+                page = page_response.json()["results"][0]
+                result["vulns"] = list(result.get("vulns") or []) + list(
+                    page.get("vulns") or []
+                )
+                result["next_page_token"] = page.get("next_page_token")
+        return results
 
     def _reconcile_stale(
         self,
@@ -319,7 +348,11 @@ class OSVStore:
         return self.upsert_advisories_from_osv_batch(packages, enriched)
 
     def upsert_kev_json(self, kev_json: dict) -> int:
-        entries = kev_json.get("vulnerabilities", [])
+        entries = kev_json.get("vulnerabilities")
+        if not isinstance(entries, list) or not entries:
+            raise ValueError(
+                "KEV payload has no vulnerabilities list; the existing catalog is kept"
+            )
         with self._connect() as conn:
             conn.execute("DELETE FROM kev")
             for entry in entries:
@@ -345,39 +378,61 @@ class OSVStore:
                     response = client.get(candidate)
                     response.raise_for_status()
                     data = response.json()
+                    count = self.upsert_kev_json(data)
                 except (httpx.HTTPError, ValueError) as exc:
                     last_error = exc
                     continue
                 self.last_kev_source = candidate
-                return self.upsert_kev_json(data)
+                return count
         finally:
             if owned:
                 client.close()
         raise httpx.HTTPError(f"KEV download failed from {candidates}: {last_error}")
 
+    def get_advisories_for_packages(
+        self, packages: list[Package]
+    ) -> dict[tuple[str, str], list[Advisory]]:
+        """Advisories for many packages over one connection, keyed by (ecosystem, name)."""
+        keys = list(
+            dict.fromkeys(
+                (package.ecosystem, normalize_name(package.name, package.ecosystem))
+                for package in packages
+            )
+        )
+        result: dict[tuple[str, str], list[Advisory]] = {key: [] for key in keys}
+        if not keys:
+            return result
+        seen: dict[tuple[str, str], set[str]] = {key: set() for key in keys}
+        with self._connect() as conn:
+            for start in range(0, len(keys), 400):
+                chunk = keys[start : start + 400]
+                placeholders = ", ".join(["(?, ?)"] * len(chunk))
+                params = [value for key in chunk for value in key]
+                rows = conn.execute(
+                    "SELECT p.ecosystem, p.package_name, a.raw_json "
+                    "FROM package_index p JOIN advisories a ON a.id = p.advisory_id "
+                    f"WHERE (p.ecosystem, p.package_name) IN ({placeholders}) "
+                    "ORDER BY p.ecosystem, p.package_name, a.id",
+                    params,
+                ).fetchall()
+                for ecosystem, name, raw_json in rows:
+                    key = (ecosystem, name)
+                    raw = json.loads(raw_json)
+                    if raw["id"] in seen[key] or raw.get("withdrawn"):
+                        continue
+                    advisory = advisory_from_osv(raw, name, ecosystem)
+                    if not advisory.affected_ranges:
+                        continue
+                    seen[key].add(raw["id"])
+                    result[key].append(advisory)
+        return result
+
     def get_advisories_for_package(
         self, package_name: str, ecosystem: str = "PyPI"
     ) -> list[Advisory]:
         name = normalize_name(package_name, ecosystem)
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT a.raw_json FROM advisories a "
-                "JOIN package_index p ON p.advisory_id = a.id "
-                "WHERE p.ecosystem = ? AND p.package_name = ? ORDER BY a.id",
-                (ecosystem, name),
-            ).fetchall()
-        advisories: list[Advisory] = []
-        seen: set[str] = set()
-        for (raw_json,) in rows:
-            raw = json.loads(raw_json)
-            if raw["id"] in seen or raw.get("withdrawn"):
-                continue
-            advisory = advisory_from_osv(raw, name, ecosystem)
-            if not advisory.affected_ranges:
-                continue
-            seen.add(raw["id"])
-            advisories.append(advisory)
-        return advisories
+        package = Package(name, "", name, ecosystem=ecosystem)
+        return self.get_advisories_for_packages([package]).get((ecosystem, name), [])
 
     def package_names(self) -> list[tuple[str, str]]:
         with self._connect() as conn:
@@ -396,6 +451,10 @@ class OSVStore:
             ).fetchone()
         return row is not None
 
+    def kev_ids(self) -> set[str]:
+        with self._connect() as conn:
+            return {row[0] for row in conn.execute("SELECT cve_id FROM kev")}
+
     def cache_get(self, key: str) -> dict | None:
         with self._connect() as conn:
             row = conn.execute(
@@ -404,8 +463,14 @@ class OSVStore:
         return json.loads(row[0]) if row else None
 
     def cache_set(self, key: str, value: dict) -> None:
+        self.cache_set_many([(key, value)])
+
+    def cache_set_many(self, entries: list[tuple[str, dict]]) -> None:
+        if not entries:
+            return
+        now = time.time()
         with self._connect() as conn:
-            conn.execute(
+            conn.executemany(
                 "INSERT OR REPLACE INTO cache VALUES (?, ?, ?)",
-                (key, json.dumps(value), time.time()),
+                [(key, json.dumps(value), now) for key, value in entries],
             )

@@ -210,6 +210,7 @@ def _caching_section(findings: list[Finding], client: LLMClient, cache_db: Path)
     finding = findings[0]
     started = time.perf_counter()
     explain_finding(finding, client, cache=cache)
+    cache.flush()
     miss_ms = (time.perf_counter() - started) * 1000
     started = time.perf_counter()
     explain_finding(finding, client, cache=cache)
