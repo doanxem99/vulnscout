@@ -16,3 +16,4 @@ Log:
 Stop reason:
 Degraded: none
 Review: 10 findings, 0 P0, 6 P1 fixed (Ruby padding/hyphen, gem names/platforms, pnpm v6 keys and peer hashes, full Ruby match, crates.io-only registry, Cargo build metadata, GIT/PATH gems). 178 tests pass.
+Finish: branch -> PR #9 (checks green) -> merged; main CI green. Main verification: 178 passed; live yarn 5 findings, pnpm 5, Cargo 2, Gemfile 62; cargo purls correct. Tag and PyPI release deliberately not pushed until the PyPI trusted publisher exists, so the Release workflow is not left red.
