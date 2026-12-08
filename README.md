@@ -200,7 +200,7 @@ writes a job summary and comments on the PR:
 ```yaml
 jobs:
   vulnscout:
-    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.6.0
+    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.7.0
     with:
       requirements-path: requirements.txt
       fail-on: high
