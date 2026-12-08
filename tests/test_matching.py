@@ -87,6 +87,23 @@ def test_dedupe_separates_ecosystems_for_the_same_name():
     assert {f.package.ecosystem for f in unique} == {"PyPI", "npm"}
 
 
+def test_rubygems_ordering_edges_and_semver_build_metadata():
+    from vulnscout.matching import parse_semver
+
+    assert not is_version_affected(
+        "1.0", (AffectedRange(introduced="1.0.0.1", fixed="2.0"),), "RubyGems"
+    )
+    assert is_version_affected(
+        "1.0.0.0.pre", (AffectedRange(introduced="0", fixed="1.0.0"),), "RubyGems"
+    )
+    assert is_version_affected(
+        "1.0.0-1", (AffectedRange(introduced="0", fixed="1.0.0"),), "RubyGems"
+    )
+    assert not is_version_affected("1!2", (AffectedRange(introduced="0"),), "RubyGems")
+    assert parse_semver("1.0.0+001") is not None
+    assert parse_semver("1.0.0-01") is None
+
+
 def test_crates_and_rubygems_matching():
     crates_range = (AffectedRange(introduced="0", fixed="0.2.23"),)
     assert is_version_affected("0.1.44", crates_range, ecosystem="crates.io") is True

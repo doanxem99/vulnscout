@@ -27,10 +27,13 @@ def parse_semver(version_str: str, allow_v_prefix: bool = False) -> tuple | None
         return None
     pre = tuple(match["pre"].split(".")) if match["pre"] else ()
     build = tuple(match["build"].split(".")) if match["build"] else ()
-    for token in (*pre, *build):
+    for token in pre:
         if not token:
             return None
         if token.isdigit() and len(token) > 1 and token.startswith("0"):
+            return None
+    for token in build:
+        if not token:
             return None
     return (int(match["major"]), int(match["minor"]), int(match["patch"]), pre)
 
@@ -60,11 +63,20 @@ def _compare_semver(left: tuple, right: tuple) -> int:
     return 0
 
 
+_RUBY_VERSION_RE = re.compile(
+    r"^[0-9]+(?:\.[0-9A-Za-z]+)*(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
+
+
 def _ruby_tokens(version: str) -> list[int | str] | None:
+    text = (version or "").strip()
+    if not _RUBY_VERSION_RE.match(text):
+        return None
+    text = text.replace("-", ".pre.")
     tokens: list[int | str] = []
-    for part in re.split(r"[.\-]", (version or "").strip()):
+    for part in text.split("."):
         if not part:
-            continue
+            return None
         for match in re.finditer(r"\d+|[A-Za-z]+", part):
             token = match.group()
             tokens.append(int(token) if token.isdigit() else token.lower())
@@ -81,12 +93,18 @@ def _compare_rubygems(left: str, right: str) -> int | None:
     for index in range(max(len(a), len(b))):
         x = a[index] if index < len(a) else None
         y = b[index] if index < len(b) else None
-        if x is None and y is None:
-            return 0
         if x is None:
-            return 1 if isinstance(y, str) else (-1 if y != 0 else 0)
+            if isinstance(y, str):
+                return 1
+            if y == 0:
+                continue
+            return -1
         if y is None:
-            return -1 if isinstance(x, str) else (1 if x != 0 else 0)
+            if isinstance(x, str):
+                return -1
+            if x == 0:
+                continue
+            return 1
         if isinstance(x, int) and isinstance(y, int):
             if x != y:
                 return -1 if x < y else 1

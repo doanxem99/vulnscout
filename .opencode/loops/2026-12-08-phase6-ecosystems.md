@@ -15,3 +15,4 @@ Log:
 - [5] act: CLI/API/docs/picker/limits/0.6.0 | observe: 177 passed; live yarn 5, pnpm 5, Cargo 2, Gemfile 62; cargo purls correct | check: green
 Stop reason:
 Degraded: none
+Review: 10 findings, 0 P0, 6 P1 fixed (Ruby padding/hyphen, gem names/platforms, pnpm v6 keys and peer hashes, full Ruby match, crates.io-only registry, Cargo build metadata, GIT/PATH gems). 178 tests pass.

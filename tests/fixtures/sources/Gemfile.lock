@@ -1,14 +1,22 @@
 GEM
   remote: https://rubygems.org/
   specs:
+    CFPropertyList (3.0.6)
     concurrent-ruby (1.2.3)
     rack (2.2.3)
       concurrent-ruby (>= 1.0)
     rake (13.0.6)
-    nokogiri (1.16.0-x86_64-linux)
+    nokogiri (1.16.0-x86-mingw32)
+
+GIT
+  remote: https://github.com/example/rack-git.git
+  revision: abc123
+  specs:
+    rack-git (2.0.0)
 
 PLATFORMS
   ruby
+  x86-mingw32
   x86_64-linux
 
 DEPENDENCIES

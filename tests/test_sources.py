@@ -58,8 +58,10 @@ def test_cargo_lock_parsing():
     packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
     assert ("time", "0.1.44", "crates.io") in packages
     assert ("regex", "1.5.4", "crates.io") in packages
+    assert ("serde", "1.0.0+001", "crates.io") in packages
     assert any("demo-app" in item for item in loaded.skipped)
     assert any("local-crate" in item for item in loaded.skipped)
+    assert any("private-crate" in item for item in loaded.skipped)
 
 
 def test_gemfile_lock_parsing():
@@ -70,7 +72,9 @@ def test_gemfile_lock_parsing():
     assert ("rake", "13.0.6", "RubyGems") in packages
     assert ("concurrent-ruby", "1.2.3", "RubyGems") in packages
     assert ("nokogiri", "1.16.0", "RubyGems") in packages
+    assert ("CFPropertyList", "3.0.6", "RubyGems") in packages
     assert ("rack", "2.2", "RubyGems") not in packages
+    assert any("rack-git" in item for item in loaded.skipped)
 
 
 def test_load_dependencies_text_for_cargo_and_gemfile():
@@ -104,7 +108,9 @@ def test_pnpm_lock_parsing():
     packages = {(p.name, p.version, p.ecosystem) for p in loaded.packages}
     assert ("lodash", "4.17.20", "npm") in packages
     assert ("@babel/core", "7.24.0", "npm") in packages
+    assert ("@babel/core", "7.24.1", "npm") in packages
     assert ("left-pad", "1.3.0", "npm") in packages
+    assert ("acorn-jsx", "5.3.2", "npm") in packages
     assert any("local-pkg" in item for item in loaded.skipped)
 
 

@@ -447,13 +447,25 @@ def _pnpm_key(key: str) -> tuple[str, str] | None:
         return None
     if text.startswith("/"):
         body = text[1:]
-        if "/" in body:
+        if body.startswith("@"):
+            at = body.rfind("@")
+            if at > 0:
+                name, version = body[:at], body[at + 1 :]
+            elif "/" in body:
+                name, version = body.rsplit("/", 1)
+            else:
+                return None
+        elif "/" in body:
             name, version = body.rsplit("/", 1)
-            return name, version
-        text = body
-    if "@" not in text:
-        return None
-    name, version = text.rsplit("@", 1)
+        elif "@" in body:
+            name, version = body.rsplit("@", 1)
+        else:
+            return None
+    else:
+        if "@" not in text:
+            return None
+        name, version = text.rsplit("@", 1)
+    version = version.split("_", 1)[0]
     return name, version
 
 
@@ -517,8 +529,8 @@ def _cargo_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
             continue
         name = str(entry["name"])
         source = str(entry.get("source", ""))
-        if not source.startswith("registry+"):
-            skipped.append(f"{name} ({label}: local or git package)")
+        if source != "registry+https://github.com/rust-lang/crates.io-index":
+            skipped.append(f"{name} ({label}: non-crates.io or local package)")
             continue
         version = str(entry.get("version", ""))
         if parse_semver(version) is None:
@@ -526,7 +538,7 @@ def _cargo_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
             continue
         packages.append(
             Package(
-                normalize_name(name, "PyPI"),
+                normalize_name(name, "crates.io"),
                 version,
                 f"{name}@{version}",
                 ecosystem="crates.io",
@@ -536,24 +548,33 @@ def _cargo_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
 
 
 def _gemfile_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
+    lines = text.splitlines()
+    platforms: list[str] = []
+    in_platforms = False
+    for raw in lines:
+        if raw.strip() and not raw.startswith(" "):
+            in_platforms = raw.strip() == "PLATFORMS"
+            continue
+        if in_platforms and raw.strip():
+            platforms.append(raw.strip())
+    platforms.sort(key=len, reverse=True)
+
     packages: list[Package] = []
     skipped: list[str] = []
-    in_gem = False
+    section: str | None = None
     in_specs = False
-    for raw in text.splitlines():
+    for raw in lines:
         if not raw.strip():
             continue
         if not raw.startswith(" "):
-            in_gem = raw.strip() == "GEM"
+            section = raw.strip()
             in_specs = False
-            continue
-        if not in_gem:
             continue
         stripped = raw.strip()
         if stripped == "specs:":
             in_specs = True
             continue
-        if not in_specs:
+        if not in_specs or section not in ("GEM", "GIT", "PATH"):
             continue
         indent = len(raw) - len(raw.lstrip(" "))
         if indent != 4:
@@ -562,16 +583,25 @@ def _gemfile_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
         if not match:
             skipped.append(f"{stripped} ({label}: unsupported spec line)")
             continue
-        name, version = match.group(1), match.group(2)
-        platform = re.match(r"^([0-9][0-9A-Za-z.\-]*?)-(x86_64|arm64|aarch64|universal|java|mswin|mingw|ruby|x64|arm|linux|darwin)", version)
-        if platform:
-            version = platform.group(1)
-        if not re.match(r"^[0-9][0-9A-Za-z.\-]*$", version):
+        name, raw_version = match.group(1), match.group(2)
+        if section != "GEM":
+            skipped.append(f"{name} ({label}: {section.lower()} dependency)")
+            continue
+        version = raw_version
+        for platform in platforms:
+            suffix = f"-{platform}"
+            if version.endswith(suffix):
+                version = version[: -len(suffix)]
+                break
+        if "-" in version:
+            skipped.append(f"{name} ({label}: unknown platform suffix in {raw_version!r})")
+            continue
+        if not re.match(r"^[0-9][0-9A-Za-z.]*$", version):
             skipped.append(f"{name} ({label}: unsupported version {version!r})")
             continue
         packages.append(
             Package(
-                normalize_name(name, "PyPI"),
+                normalize_name(name, "RubyGems"),
                 version,
                 f"{name} ({version})",
                 ecosystem="RubyGems",

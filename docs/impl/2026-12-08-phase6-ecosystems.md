@@ -32,6 +32,18 @@ Goal: yarn v1/Berry, pnpm, Cargo.lock and Gemfile.lock scan through the same pip
 
 - `shortcut:` Yarn and pnpm are parsed line-by-line, not with a YAML parser; unusual
   indentation or inline maps can land an entry in `Not checked`.
-- `shortcut:` Gemfile platform suffixes are stripped only for known platform names.
-- RubyGems comparison is a practical subset of Gem::Version, not a full port.
+- `shortcut:` RubyGems comparison follows the documented ordering (`1.0` equals `1.0.0`,
+  hyphen means prerelease), but it is not a full Gem::Version port.
+- Cargo lock entries are admitted only from the crates.io registry; private registries and
+  local crates are reported as `Not checked`.
 - No Composer support; PyPI publishing still waits on the account sign-in.
+
+## Review round
+
+Independent review: 10 findings, 0 P0, 6 P1. Fixed: Ruby zero padding no longer returns
+equality early; hyphen versions become `.pre.`; gem names keep their exact case and
+underscores; platform suffixes are stripped using the `PLATFORMS` list, unknown suffixes are
+`Not checked`; pnpm v6 scoped keys and underscore peer suffixes parse; Ruby versions are
+full-matched before tokenizing; only the crates.io registry is admitted; Cargo build metadata
+may contain leading zeros; GIT/PATH gem sections are `Not checked`. 178 tests pass; the live
+smoke still gives yarn 5, pnpm 5, Cargo 2, Gemfile 62 findings, and cargo purls.
