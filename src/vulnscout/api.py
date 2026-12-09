@@ -50,6 +50,7 @@ class ScanRequest(BaseModel):
     online_opt_in: bool = False
     compression_level: Literal[0, 1, 2] | None = None
     fail_on: Literal["kev", "critical", "high", "medium", "any"] | None = None
+    explain: bool = True
 
 
 class AskRequest(BaseModel):
@@ -170,6 +171,7 @@ def create_app(
                     if request.compression_level is not None
                     else resolved.compression_level
                 ),
+                explain=request.explain,
                 explain_limit=MAX_EXPLANATIONS,
             )
         except (RequirementParseError, SourceError) as exc:

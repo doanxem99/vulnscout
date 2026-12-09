@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Rank dependency findings by exploitation and severity, with the fixing version and a source for every claim.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f262c'/%3E%3Cpath d='M8 7h16v3H8zm0 7h16v3H8zm0 7h10v3H8z' fill='%23efe9dc'/%3E%3C/svg%3E">
 <title>VulnScout</title>
 <style>
   :root {
@@ -81,7 +83,7 @@
 
   .brand-tag {
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--rail-soft);
@@ -100,7 +102,7 @@
   .field-label {
     display: block;
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--rail-soft);
@@ -132,7 +134,7 @@
 
   .mode-note {
     display: block;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     color: var(--rail-soft);
     margin-top: 0.1rem;
   }
@@ -213,6 +215,23 @@
 
   .scan-button:disabled { opacity: 0.55; cursor: not-allowed; }
 
+  .stop-button {
+    width: 100%;
+    min-height: 2.75rem;
+    margin-top: 0.6rem;
+    border: 1px solid #6c747a;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--rail-ink);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .stop-button:hover { background: #2a343c; }
+
   .hint {
     font-size: 0.78rem;
     color: var(--rail-soft);
@@ -232,7 +251,7 @@
     padding-top: 0.9rem;
     border-top: 1px solid #37424b;
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--rail-soft);
@@ -245,9 +264,10 @@
 
   .main-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 2rem;
+    gap: 1rem 2rem;
     border-bottom: 2px solid var(--ink);
     padding-bottom: 0.85rem;
   }
@@ -260,22 +280,38 @@
     font-weight: 700;
   }
 
-  h1:focus { outline: none; }
-
-  .record-summary {
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-    text-align: right;
-    margin: 0;
+  h1:focus {
+    outline: 2px solid var(--action);
+    outline-offset: 6px;
   }
 
-  .record-summary strong { color: var(--ink); }
+  .record-summary {
+    margin: 0;
+    text-align: right;
+    max-width: 34rem;
+  }
+
+  .summary-line {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  .summary-detail {
+    margin: 0.22rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+  }
+
+  .summary-line strong { font-weight: 700; }
 
   .section-heading {
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-soft);
@@ -302,9 +338,104 @@
   .record:nth-child(n + 2) { animation-delay: 30ms; }
 
   @keyframes record-in {
-    from { opacity: 0.4; transform: translateY(4px); }
-    to { opacity: 1; transform: none; }
+    from { transform: translateY(4px); }
+    to { transform: none; }
   }
+
+  .packages {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .packages:empty { border-top: 0; }
+
+  .package { border-bottom: 1px solid var(--rule); }
+
+  .package-details > summary { list-style: none; cursor: pointer; }
+
+  .package-details > summary::-webkit-details-marker { display: none; }
+
+  .package-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem 1rem;
+    align-items: baseline;
+    padding: 1rem 0;
+  }
+
+  .package-head:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+  .package-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.7rem;
+    min-width: 0;
+  }
+
+  .package-name {
+    font-family: var(--mono);
+    font-size: 0.98rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .package-version {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .package-count {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+  }
+
+  .package-fix {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .package-toggle { font-family: var(--mono); font-size: 0.75rem; color: var(--ink-soft); }
+
+  .package-toggle::after { content: "show"; }
+
+  .package-details[open] .package-toggle::after { content: "hide"; }
+
+  .package-records { padding: 0 0 0.5rem 2.9rem; }
+
+  .package-records .record {
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    padding-top: 1rem;
+  }
+
+  .package-records .record:last-child { border-bottom: 0; }
+
+  .copy-button {
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--action);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--action);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .copy-button:hover { background: var(--action); color: #fff; }
+
+  .copy-button:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .record-no {
     font-family: var(--mono);
@@ -341,12 +472,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .advisory-id {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .package-records { border-top: 1px solid var(--rule); }
+
   .stamp {
     display: inline-block;
     border: 1px solid currentColor;
     padding: 0.08rem 0.4rem;
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -366,8 +506,19 @@
 
   .stamp-unknown { color: var(--ink-soft); }
 
+  .stamp-fix { color: var(--ok); }
+
+  .stamp-nofix { color: var(--ink-soft); }
+
   .record.is-fresh .stamp-kev {
-    animation: kev-flash 1000ms ease-out 1;
+    background: var(--stamp);
+    color: var(--paper);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .record.is-fresh .stamp-kev {
+      animation: kev-flash 1400ms ease-out 1;
+    }
   }
 
   @keyframes kev-flash {
@@ -382,6 +533,11 @@
     line-height: 1.35;
     font-weight: 650;
     max-width: 68ch;
+    text-wrap: balance;
+  }
+
+  .summary-line, .summary-detail, .explanation, .action-line, .refused {
+    text-wrap: pretty;
   }
 
   .reasons {
@@ -417,7 +573,7 @@
 
   .action-line .label {
     font-family: var(--mono);
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-soft);
@@ -438,7 +594,7 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 
   a {
@@ -459,7 +615,6 @@
   }
 
   .empty {
-    border-top: 1px solid var(--rule);
     padding: 1.4rem 0;
     max-width: 62ch;
     color: var(--ink-soft);
@@ -487,7 +642,7 @@
     border-radius: 2px;
     padding: 0.45rem;
     font-family: var(--mono);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
   }
 
   .file-input::file-selector-button {
@@ -496,7 +651,7 @@
     background: #1a2228;
     color: var(--rail-ink);
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     padding: 0.3rem 0.5rem;
     cursor: pointer;
   }
@@ -504,7 +659,7 @@
   .file-name {
     margin: 0.4rem 0 0;
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--rail-soft);
     overflow-wrap: anywhere;
   }
@@ -522,6 +677,8 @@
 
   .gate-line.pass { color: var(--ok); }
 
+  .gate-line.neutral { color: var(--ink-soft); }
+
   .exports {
     display: flex;
     flex-wrap: wrap;
@@ -532,7 +689,7 @@
 
   .exports-label {
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-soft);
@@ -540,14 +697,14 @@
   }
 
   .export-button {
-    min-height: 2.4rem;
+    min-height: 2.75rem;
     padding: 0 0.9rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: transparent;
     color: var(--action);
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -558,7 +715,7 @@
 
   .export-status {
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--ok);
     margin-left: 0.3rem;
   }
@@ -580,7 +737,7 @@
   .ask input[type="text"] {
     flex: 1 1 18rem;
     min-width: 0;
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     background: #f7f2e6;
     border: 1px solid var(--ink-soft);
     border-radius: 2px;
@@ -588,15 +745,17 @@
     font-size: 0.9rem;
   }
 
+  .ask input::placeholder { color: var(--ink-soft); opacity: 1; }
+
   .ask-button {
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     padding: 0 1.1rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: var(--action);
     color: #fff;
     font-family: var(--mono);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -629,6 +788,67 @@
     max-width: 60ch;
   }
 
+  .error p { margin: 0; }
+
+  .error:focus { outline: 2px solid var(--stamp); outline-offset: 4px; }
+
+  .retry-button {
+    margin-top: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.9rem;
+    border: 1px solid var(--stamp);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--stamp);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .retry-button:hover { background: var(--stamp); color: var(--paper); }
+
+  .stale-note {
+    margin: 0.9rem 0 0;
+    font-size: 0.82rem;
+    color: var(--warn);
+  }
+
+  .result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.2rem;
+  }
+
+  .status-line {
+    margin: 0.9rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    color: var(--ink-soft);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .noscript {
+    max-width: 60ch;
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--rule);
+    font-size: 0.9rem;
+  }
+
   .loading { color: var(--ink-soft); font-size: 0.85rem; }
 
   footer.limits {
@@ -643,16 +863,12 @@
 
   footer.limits strong {
     font-family: var(--mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink);
     display: block;
     margin-bottom: 0.3rem;
-  }
-
-  @media (min-width: 1101px) {
-    h1, .record-summary { white-space: nowrap; }
   }
 
   @media (max-width: 1100px) {
@@ -679,13 +895,17 @@
 </style>
 </head>
 <body>
+<noscript>
+  <p class="noscript">VulnScout needs JavaScript for the dashboard. Use the CLI instead:
+  <code>vulnscout scan -r requirements.txt</code>.</p>
+</noscript>
 <div class="shell">
   <aside class="rail">
     <div class="brand">
       <p class="brand-name">VulnScout</p>
       <span class="brand-tag">record book</span>
     </div>
-    <p class="rail-lede">Turn a dependency list into a ranked action list with a source for every claim.</p>
+    <p class="rail-lede">Ranked fixes. Every claim cited.</p>
 
     <form id="scan-form" novalidate>
       <div class="field">
@@ -701,6 +921,7 @@ pyyaml==5.3.1
 jinja2==2.11.2
 urllib3==1.26.4
 pyspark==2.4.0</textarea>
+        <p class="file-name">Sample pins are loaded. Replace them with your own.</p>
       </div>
 
       <div class="field">
@@ -731,7 +952,7 @@ pyspark==2.4.0</textarea>
       <div class="field">
         <label class="field-label" for="compression">Explanation length</label>
         <select id="compression">
-          <option value="0">Full advisory text</option>
+          <option value="0">Full explanation</option>
           <option value="1">Condensed</option>
           <option value="2">Headline only</option>
         </select>
@@ -750,6 +971,7 @@ pyspark==2.4.0</textarea>
       </div>
 
       <button type="submit" class="scan-button" id="scan-button">Scan dependencies</button>
+      <button type="button" class="stop-button" id="stop-button" hidden>Stop explanations</button>
       <p class="hint">Advisory data lives in local SQLite. Refresh it with <code>vulnscout sync -r requirements.txt --kev</code>.</p>
       <p class="rail-status" id="rail-status">Ready. Local mode, no network.</p>
     </form>
@@ -758,37 +980,47 @@ pyspark==2.4.0</textarea>
   <main>
     <div class="main-head">
       <h1 id="results-heading" tabindex="-1">Dependency review</h1>
-      <p class="record-summary" id="record-summary" aria-live="polite">No scan yet</p>
+      <div class="record-summary" id="record-summary">
+        <p class="summary-line" id="summary-line">No scan yet</p>
+        <p class="summary-detail" id="summary-detail">Paste pinned dependencies, then scan.</p>
+      </div>
     </div>
 
     <p class="gate-line" id="gate-status" aria-live="polite" hidden></p>
+    <p class="stale-note" id="stale-note" hidden>Previous scan shown until new matches arrive.</p>
+    <p class="status-line" id="scan-status-line" hidden></p>
+    <p class="visually-hidden" id="scan-status" role="status" aria-live="polite"></p>
 
-    <div class="exports" id="exports" hidden>
+    <div id="error" class="error" role="alert" tabindex="-1">
+      <p id="error-text"></p>
+      <button type="button" class="retry-button" id="retry-button" hidden>Try again</button>
+    </div>
+
+    <section id="results" aria-labelledby="results-heading">
+      <p class="empty" id="empty-state">Paste pinned dependencies in the rail and scan. Matching against the local OSV copy takes milliseconds; explanations follow.</p>
+      <ol class="packages" id="records"></ol>
+    </section>
+
+    <section id="no-match-section" hidden>
+      <h2 class="section-heading" id="no-match-heading">No advisory matched these packages</h2>
+      <p class="empty">That is not proof they are safe. Refresh the local data and rescan before release.</p>
+      <ul id="no-match-list"></ul>
+    </section>
+
+    <p class="empty" id="not-checked" hidden></p>
+
+    <div class="result-actions" id="exports" hidden>
+      <button type="button" class="export-button" id="copy-all">Copy all upgrades</button>
       <span class="exports-label">Download SBOM</span>
       <button type="button" class="export-button" data-format="cyclonedx">CycloneDX</button>
       <button type="button" class="export-button" data-format="spdx">SPDX</button>
       <span class="export-status" id="export-status" role="status"></span>
     </div>
 
-    <div id="error" class="error" role="alert"></div>
-
-    <section id="results" aria-labelledby="results-heading">
-      <p class="empty" id="empty-state">Paste pinned dependencies in the rail and scan. Matching against the local OSV copy takes milliseconds; explanations follow.</p>
-      <ol class="records" id="records"></ol>
-    </section>
-
-    <section id="no-match-section" hidden>
-      <h2 class="section-heading">No published advisory matched</h2>
-      <p class="empty">These pins have no published vulnerability as of the last data update. That is not proof they are safe.</p>
-      <ul id="no-match-list"></ul>
-    </section>
-
-    <p class="empty" id="not-checked" hidden></p>
-
-    <section class="ask" aria-labelledby="ask-heading">
+    <section class="ask" id="ask-section" aria-labelledby="ask-heading" hidden>
       <h2 class="section-heading" id="ask-heading">Ask about these findings</h2>
       <form id="ask-form" class="ask-row">
-        <label class="visually-hidden" for="question" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Follow-up question</label>
+        <label class="visually-hidden" for="question">Follow-up question</label>
         <input type="text" id="question" name="question" placeholder="Which of these affect file uploads?" autocomplete="off">
         <button type="submit" class="ask-button" id="ask-button">Ask</button>
       </form>
@@ -797,7 +1029,7 @@ pyspark==2.4.0</textarea>
 
     <footer class="limits">
       <strong>Limits</strong>
-      Version 1 covers Python, npm/yarn/pnpm, Go, Rust, Ruby and PHP. No match means no published vulnerability as of the last data update, not that the software is safe. VulnScout supports a security review and does not replace one.
+      <span id="limits-text">Version 1 covers Python, npm/yarn/pnpm, Go, Rust, Ruby and PHP. No match means no published vulnerability as of the last data update, not that the software is safe. VulnScout supports a security review and does not replace one.</span>
     </footer>
   </main>
 </div>
@@ -809,16 +1041,24 @@ pyspark==2.4.0</textarea>
   var $ = function (id) { return document.getElementById(id); };
   var form = $("scan-form");
   var button = $("scan-button");
+  var stopButton = $("stop-button");
   var records = $("records");
   var emptyState = $("empty-state");
-  var summary = $("record-summary");
+  var summaryLine = $("summary-line");
+  var summaryDetail = $("summary-detail");
   var errorBox = $("error");
+  var errorText = $("error-text");
+  var retryButton = $("retry-button");
   var railStatus = $("rail-status");
+  var scanStatus = $("scan-status");
+  var statusLine = $("scan-status-line");
+  var staleNote = $("stale-note");
   var noMatchSection = $("no-match-section");
   var noMatchList = $("no-match-list");
   var onlineField = $("online-field");
   var onlineOptIn = $("online-opt-in");
   var answerBox = $("answer");
+  var askSection = $("ask-section");
   var askButton = $("ask-button");
   var heading = $("results-heading");
   var fileInput = $("dependency-file");
@@ -828,13 +1068,23 @@ pyspark==2.4.0</textarea>
   var exportsBox = $("exports");
   var exportStatus = $("export-status");
   var notChecked = $("not-checked");
+  var limitsText = $("limits-text");
+  var copyAll = $("copy-all");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var defaultLimits = limitsText.textContent;
   var lastScan = null;
   var scannedRequirements = "";
   var scannedFilename = null;
   var currentFilename = null;
   var fileGeneration = 0;
   var providerLabel = "the configured provider";
+  var scanGeneration = 0;
+  var controller = null;
+  var explanationsLimited = false;
+  var hasScanned = false;
+  var busy = false;
+
+  var SEVERITY = { unknown: 0, low: 1, medium: 2, high: 3, critical: 4 };
 
   function mode() {
     var checked = form.querySelector('input[name="mode"]:checked');
@@ -844,16 +1094,24 @@ pyspark==2.4.0</textarea>
   function syncMode() {
     var online = mode() === "online";
     onlineField.hidden = !online;
-    button.disabled = online && !onlineOptIn.checked;
-    railStatus.textContent = online
-      ? "Online mode. Matched advisories go to " + providerLabel + "."
-      : "Ready. Local mode, no network.";
+    button.disabled = busy || (online && !onlineOptIn.checked);
+    if (!busy) {
+      railStatus.textContent = online
+        ? "Online mode. Matched advisories go to " + providerLabel + "."
+        : "Ready. Local mode, no network.";
+    }
   }
 
   form.querySelectorAll('input[name="mode"]').forEach(function (input) {
     input.addEventListener("change", syncMode);
   });
   onlineOptIn.addEventListener("change", syncMode);
+
+  function markInputChanged() {
+    if (!hasScanned) return;
+    staleNote.hidden = false;
+    staleNote.textContent = "Input changed. Previous results stay until you scan again.";
+  }
 
   fileInput.addEventListener("change", function (event) {
     var file = event.target.files && event.target.files[0];
@@ -864,8 +1122,11 @@ pyspark==2.4.0</textarea>
       $("requirements").value = content;
       currentFilename = file.name;
       fileName.textContent = file.name;
-      summary.textContent = "File loaded, not scanned";
-      errorBox.textContent = "";
+      summaryLine.textContent = "File loaded, not scanned.";
+      summaryDetail.textContent = "Scan to rank the findings.";
+      errorText.textContent = "";
+      retryButton.hidden = true;
+      markInputChanged();
     });
   });
 
@@ -876,6 +1137,7 @@ pyspark==2.4.0</textarea>
     }
     currentFilename = null;
     fileName.textContent = "Pasted text, no file";
+    markInputChanged();
   });
 
   fetch("/health")
@@ -908,9 +1170,113 @@ pyspark==2.4.0</textarea>
     return el("span", "stamp stamp-" + kind, text);
   }
 
+  function severityKind(value) {
+    var kind = value === "moderate" ? "medium" : value;
+    return SEVERITY[kind] === undefined && kind !== "unknown" ? "unknown" : kind;
+  }
+
+  function versionTokens(value) {
+    return String(value || "").split(/[.+-]/).map(function (part) {
+      return /^\d+$/.test(part) ? parseInt(part, 10) : part.toLowerCase();
+    }).filter(function (part) { return part !== ""; });
+  }
+
+  function compareVersions(left, right) {
+    var a = versionTokens(left);
+    var b = versionTokens(right);
+    var length = Math.max(a.length, b.length);
+    for (var index = 0; index < length; index += 1) {
+      var x = index < a.length ? a[index] : 0;
+      var y = index < b.length ? b[index] : 0;
+      if (typeof x === "number" && typeof y === "number") {
+        if (x !== y) return x < y ? -1 : 1;
+      } else {
+        var xs = String(x);
+        var ys = String(y);
+        if (xs !== ys) return xs < ys ? -1 : 1;
+      }
+    }
+    return 0;
+  }
+
+  function highestFix(findings) {
+    var best = null;
+    findings.forEach(function (finding) {
+      var fix = finding.advisory && finding.advisory.fixed_version;
+      if (fix && (best === null || compareVersions(fix, best) > 0)) best = fix;
+    });
+    return best;
+  }
+
+  function groupFindings(data) {
+    var groups = {};
+    data.findings.forEach(function (finding) {
+      var key = finding.ecosystem + "|" + finding.package;
+      if (!groups[key]) {
+        groups[key] = {
+          key: key,
+          name: finding.package,
+          version: finding.version,
+          ecosystem: finding.ecosystem,
+          rank: finding.rank,
+          findings: []
+        };
+      }
+      groups[key].findings.push(finding);
+      groups[key].rank = Math.min(groups[key].rank, finding.rank);
+    });
+    return Object.keys(groups).map(function (key) { return groups[key]; }).sort(
+      function (a, b) { return a.rank - b.rank; }
+    );
+  }
+
+  function upgradeLine(group) {
+    var fix = highestFix(group.findings);
+    if (!fix) return null;
+    if (group.ecosystem === "PyPI") return group.name + "==" + fix;
+    if (group.ecosystem === "npm" || group.ecosystem === "Go") return group.name + "@" + fix;
+    return group.name + " " + fix;
+  }
+
+  function copyText(text, message) {
+    function report(ok) {
+      exportStatus.textContent = ok ? message : "Copy failed. Select the text and copy it manually.";
+    }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
+      area.remove();
+      report(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { report(true); },
+        function () { fallback(); }
+      );
+      return;
+    }
+    fallback();
+  }
+
+  function actionLine(label, text) {
+    var line = el("p", "action-line");
+    line.appendChild(el("span", "label", label));
+    line.appendChild(document.createTextNode(" "));
+    line.appendChild(document.createTextNode(text));
+    return line;
+  }
+
   function sourcesFor(advisory) {
     var row = el("p", "sources");
     row.appendChild(el("span", "label", "Source"));
+    row.appendChild(document.createTextNode(" "));
     var canonical = safeLink(
       "https://osv.dev/vulnerability/" + encodeURIComponent(advisory.id),
       advisory.id
@@ -920,79 +1286,239 @@ pyspark==2.4.0</textarea>
       if (!alias || alias === advisory.id) return;
       if (alias.indexOf("CVE-") !== 0) return;
       var cve = safeLink("https://nvd.nist.gov/vuln/detail/" + encodeURIComponent(alias), alias);
-      if (cve) row.appendChild(cve);
+      if (cve) {
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(cve);
+      }
     });
     (advisory.references || []).slice(0, 1).forEach(function (url) {
-      var extra = safeLink(url, "advisory page");
-      if (extra) row.appendChild(extra);
+      var extra = safeLink(url, "Reference for " + advisory.id);
+      if (extra) {
+        row.appendChild(document.createTextNode(" "));
+        row.appendChild(extra);
+      }
     });
     return row;
   }
 
-  function renderFinding(finding) {
+  function renderFinding(finding, pending) {
+    var advisory = finding.advisory;
+    var fix = advisory.fixed_version;
     var record = el("li", "record");
     record.appendChild(el("span", "record-no", String(finding.rank).padStart(2, "0")));
     var body = el("div", "record-body");
     var top = el("div", "record-top");
-    top.appendChild(el("span", "pkg", finding.package));
-    top.appendChild(el("span", "ver", finding.version));
-    if (finding.ecosystem && finding.ecosystem !== "PyPI") {
-      top.appendChild(stamp(String(finding.ecosystem).toLowerCase(), "ecosystem"));
-    }
-    top.appendChild(stamp(finding.advisory.severity, finding.advisory.severity));
+    top.appendChild(el("span", "advisory-id", advisory.id));
+    top.appendChild(stamp(severityKind(advisory.severity), severityKind(advisory.severity)));
     if (finding.in_kev) top.appendChild(stamp("known exploited", "kev"));
+    top.appendChild(fix ? stamp("FIX " + fix, "fix") : stamp("NO FIX", "nofix"));
     body.appendChild(top);
 
-    body.appendChild(el("h2", "", finding.advisory.summary || "Advisory " + finding.advisory.id));
+    body.appendChild(el("h2", "", advisory.summary || "Advisory " + advisory.id));
 
-    var reasons = el("ul", "reasons");
-    finding.reasons.forEach(function (reason) {
-      reasons.appendChild(el("li", "", reason));
+    var reasons = (finding.reasons || []).filter(function (reason) {
+      return reason.indexOf("Fix available:") !== 0 && reason.indexOf("No fixed version") !== 0;
     });
-    body.appendChild(reasons);
-
-    var explanation = finding.explanation;
-    if (explanation) {
-      body.appendChild(el("p", "explanation", explanation.plain_explanation));
-      var action = el("p", "action-line");
-      action.appendChild(el("span", "label", "Next action"));
-      action.appendChild(document.createTextNode(explanation.recommended_action));
-      body.appendChild(action);
-    } else {
-      body.appendChild(el("p", "explanation", "Explanations are off for this scan."));
+    if (reasons.length) {
+      var reasonList = el("ul", "reasons");
+      reasons.forEach(function (reason) {
+        reasonList.appendChild(el("li", "", reason));
+      });
+      body.appendChild(reasonList);
     }
 
-    body.appendChild(sourcesFor(finding.advisory));
+    var explanation = finding.explanation;
+    if (pending) {
+      body.appendChild(el("p", "explanation pending", "Explanation pending. Matching is done; model prose follows."));
+    } else if (!explanation) {
+      body.appendChild(
+        el(
+          "p",
+          "explanation",
+          explanationsLimited
+            ? "Explanation skipped: only the first 100 findings get model prose."
+            : "No explanation generated for this record."
+        )
+      );
+    } else if (explanation.refused) {
+      body.appendChild(el("p", "refused", "Deterministic fallback: model output withheld."));
+      body.appendChild(
+        actionLine(
+          "Deterministic fix",
+          fix
+            ? "Upgrade to " + fix + " or later."
+            : "No fixed version is published; mitigate or replace the package."
+        )
+      );
+    } else {
+      var claimed = explanation.fixed_version;
+      var conflict = claimed && fix && compareVersions(claimed, fix) < 0;
+      if (conflict) {
+        body.appendChild(
+          el(
+            "p",
+            "refused",
+            "Model summary withheld: it named " + claimed +
+              ", below the advisory fix " + fix + "."
+          )
+        );
+      } else {
+        body.appendChild(el("p", "explanation", explanation.plain_explanation));
+      }
+      body.appendChild(
+        actionLine(
+          "Deterministic fix",
+          fix
+            ? "Upgrade to " + fix + " or later."
+            : "No fixed version is published; mitigate or replace the package."
+        )
+      );
+    }
+
+    body.appendChild(sourcesFor(advisory));
     record.appendChild(body);
     if (finding.in_kev) record.classList.add("is-fresh");
     return record;
   }
 
-  function render(data) {
+  function renderPackage(group, pending, openPackages) {
+    var fix = highestFix(group.findings);
+    var exploited = group.findings.some(function (finding) { return finding.in_kev; });
+    var worst = "unknown";
+    group.findings.forEach(function (finding) {
+      var kind = severityKind(finding.advisory.severity);
+      if (SEVERITY[kind] > SEVERITY[worst]) worst = kind;
+    });
+
+    var item = el("li", "package");
+    var details = el("details", "package-details");
+    details.setAttribute("data-package", group.key);
+    details.open = group.rank === 1 || openPackages[group.key] === true;
+
+    var summaryNode = el("summary", "package-head");
+    var main = el("div", "package-main");
+    main.appendChild(el("span", "package-name", group.name));
+    main.appendChild(el("span", "package-version", group.version));
+    if (group.ecosystem && group.ecosystem !== "PyPI") {
+      main.appendChild(stamp(String(group.ecosystem).toLowerCase(), "ecosystem"));
+    }
+    if (exploited) {
+      main.appendChild(stamp("known exploited", "kev"));
+    } else {
+      main.appendChild(stamp(worst, worst));
+    }
+    main.appendChild(
+      el(
+        "span",
+        "package-count",
+        group.findings.length + (group.findings.length === 1 ? " advisory" : " advisories")
+      )
+    );
+    summaryNode.appendChild(main);
+
+    var fixBox = el("div", "package-fix");
+    if (fix) {
+      fixBox.appendChild(stamp("FIX " + fix, "fix"));
+      var copy = el("button", "copy-button", "Copy");
+      copy.type = "button";
+      copy.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        copyText(upgradeLine(group), "Copied " + group.name + " upgrade.");
+      });
+      fixBox.appendChild(copy);
+    } else {
+      fixBox.appendChild(stamp("NO FIX", "nofix"));
+    }
+    fixBox.appendChild(el("span", "package-toggle", ""));
+    summaryNode.appendChild(fixBox);
+    details.appendChild(summaryNode);
+
+    var list = el("ol", "package-records");
+    group.findings.forEach(function (finding) {
+      list.appendChild(renderFinding(finding, pending));
+    });
+    details.appendChild(list);
+    item.appendChild(details);
+    return item;
+  }
+
+  function gateLabel(level) {
+    return level === "kev" ? "known-exploited" : level;
+  }
+
+  function render(data, pending, focus) {
+    var openPackages = {};
+    records.querySelectorAll("details[open]").forEach(function (node) {
+      openPackages[node.getAttribute("data-package")] = true;
+    });
     records.textContent = "";
     noMatchList.textContent = "";
     lastScan = data;
+    explanationsLimited = Boolean(data.explanations_truncated);
+    hasScanned = true;
 
+    var groups = groupFindings(data);
     var counts = data.findings.length;
-    var exploited = data.findings.filter(function (f) { return f.in_kev; }).length;
-    summary.textContent = "";
-    summary.appendChild(el("strong", "", String(counts)));
-    summary.appendChild(document.createTextNode(counts === 1 ? " record" : " records"));
-    summary.appendChild(document.createTextNode(" / "));
-    summary.appendChild(el("strong", "", String(exploited)));
-    summary.appendChild(
-      document.createTextNode(exploited === 1 ? " exploited stamp" : " exploited stamps")
-    );
+    var exploited = data.findings.filter(function (finding) { return finding.in_kev; }).length;
+    var fixable = groups.filter(function (group) { return highestFix(group.findings); }).length;
+
+    if (!counts) {
+      summaryLine.textContent = "No advisories matched these packages.";
+      summaryDetail.textContent =
+        groups.length + (groups.length === 1 ? " package" : " packages") +
+        " checked. Not proof of safety.";
+    } else if (exploited) {
+      var exploitedGroup = groups.filter(function (group) {
+        return group.findings.some(function (finding) { return finding.in_kev; });
+      })[0];
+      var exploitedFix = highestFix(exploitedGroup.findings);
+      summaryLine.textContent =
+        exploited + (exploited === 1 ? " known-exploited issue" : " known-exploited issues") +
+        " in " + exploitedGroup.name + ". " +
+        (exploitedFix
+          ? "Upgrade to " + exploitedFix + " before release."
+          : "No fix is published; mitigate before release.");
+      summaryDetail.textContent =
+        groups.length + (groups.length === 1 ? " package · " : " packages · ") +
+        counts + (counts === 1 ? " advisory · " : " advisories · ") +
+        fixable + " with a published fix";
+    } else {
+      var firstFixGroup = groups.filter(function (group) { return highestFix(group.findings); })[0];
+      summaryLine.textContent =
+        counts + (counts === 1 ? " finding across " : " findings across ") +
+        groups.length + (groups.length === 1 ? " package." : " packages.") +
+        (firstFixGroup
+          ? " Start with " + firstFixGroup.name + " " + firstFixGroup.version +
+            " to " + highestFix(firstFixGroup.findings) + "."
+          : "");
+      summaryDetail.textContent =
+        groups.length + (groups.length === 1 ? " package · " : " packages · ") +
+        counts + (counts === 1 ? " advisory · " : " advisories · ") +
+        fixable + " with a published fix";
+    }
+
+    heading.textContent = counts
+      ? "Dependency review: " + groups.length + " packages, " + counts + " findings"
+      : "Dependency review";
 
     var gate = data.gate;
-    gateStatus.hidden = !gate;
-    if (gate) {
-      gateStatus.className = "gate-line " + (gate.failed ? "fail" : "pass");
-      gateStatus.textContent = gate.failed
-        ? "Gate " + gate.level + ": fails, " + gate.count + " finding(s) at or above"
-        : "Gate " + gate.level + ": passes";
+    gateStatus.hidden = false;
+    if (!gate) {
+      gateStatus.className = "gate-line neutral";
+      gateStatus.textContent = "No gate set. Pick a level for a release verdict.";
+    } else if (gate.failed) {
+      gateStatus.className = "gate-line fail";
+      gateStatus.textContent =
+        "Build gate fails: " + gate.count + " " + gateLabel(gate.level) +
+        (gate.count === 1 ? " finding." : " findings.");
+    } else {
+      gateStatus.className = "gate-line pass";
+      gateStatus.textContent = "Build gate passes at " + gateLabel(gate.level) + ".";
     }
+
     exportsBox.hidden = false;
+    emptyState.hidden = true;
 
     if (data.not_checked && data.not_checked.length) {
       notChecked.hidden = false;
@@ -1002,15 +1528,9 @@ pyspark==2.4.0</textarea>
       notChecked.textContent = "";
     }
 
-    if (!counts) {
-      emptyState.hidden = false;
-      emptyState.textContent = "No published advisories matched these pins. That is not proof they are safe; refresh the local data and rescan before release.";
-    } else {
-      emptyState.hidden = true;
-      data.findings.forEach(function (finding) {
-        records.appendChild(renderFinding(finding));
-      });
-    }
+    groups.forEach(function (group) {
+      records.appendChild(renderPackage(group, pending, openPackages));
+    });
 
     if (data.no_match.length) {
       noMatchSection.hidden = false;
@@ -1021,7 +1541,14 @@ pyspark==2.4.0</textarea>
       noMatchSection.hidden = true;
     }
 
-    heading.focus({ preventScroll: false });
+    askSection.hidden = !counts;
+
+    var limits = data.limits_notice || defaultLimits;
+    if (data.explanations_truncated) {
+      limits += " Explanations cover the first 100 findings; matching covers every finding.";
+    }
+    limitsText.textContent = limits;
+
     if (!reduceMotion) {
       window.setTimeout(function () {
         records.querySelectorAll(".is-fresh").forEach(function (node) {
@@ -1029,20 +1556,131 @@ pyspark==2.4.0</textarea>
         });
       }, 1400);
     }
+
+    staleNote.hidden = true;
+    if (focus) heading.focus({ preventScroll: false });
+  }
+
+  function setBusy(value, label) {
+    busy = value;
+    button.textContent = label || "Scan dependencies";
+    button.disabled = value || (mode() === "online" && !onlineOptIn.checked);
+    results.setAttribute("aria-busy", value ? "true" : "false");
+  }
+
+  function announce(message) {
+    scanStatus.textContent = message;
+    statusLine.textContent = message;
+    statusLine.hidden = !message;
+  }
+
+  function finish(status) {
+    setBusy(false, "Scan dependencies");
+    stopButton.hidden = true;
+    staleNote.hidden = true;
+    syncMode();
+    railStatus.textContent = status;
   }
 
   function fail(message) {
-    errorBox.textContent = message;
-    railStatus.textContent = "Scan failed. See the message in the record column.";
+    errorText.textContent = message;
+    retryButton.hidden = false;
+    errorBox.focus({ preventScroll: false });
+    errorBox.scrollIntoView({ block: "nearest" });
+    announce("Scan failed. " + message);
+    setBusy(false, "Scan dependencies");
+    stopButton.hidden = true;
+    if (lastScan) {
+      staleNote.hidden = false;
+      staleNote.textContent = "Previous results kept. Fix the input and scan again.";
+    }
+    syncMode();
+    railStatus.textContent = "Scan failed.";
+  }
+
+  function scanRequest(payload, explain, signal) {
+    var body = Object.assign({}, payload, { explain: explain });
+    return fetch("/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: signal
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok) {
+          throw new Error(data.detail || "Scan failed with HTTP " + response.status);
+        }
+        return data;
+      });
+    });
+  }
+
+  function runScan(payload, generation) {
+    controller = new AbortController();
+    var signal = controller.signal;
+    setBusy(true, "Matching");
+    announce("Matching dependencies.");
+    stopButton.hidden = true;
+    staleNote.hidden = true;
+
+    scanRequest(payload, false, signal)
+      .then(function (quick) {
+        if (generation !== scanGeneration) return null;
+        render(quick, true, true);
+        results.setAttribute("aria-busy", "true");
+        if (!quick.findings.length) {
+          announce("Matching done. No advisories matched these packages.");
+          finish(
+            quick.mode === "online"
+              ? "Online mode. Matched advisories were sent to " + providerLabel + "."
+              : "Local mode. Nothing left this machine."
+          );
+          return null;
+        }
+        button.textContent = "Writing explanations";
+        stopButton.hidden = false;
+        announce(
+          "Matching done. Writing explanations for " + quick.findings.length + " findings."
+        );
+        return scanRequest(payload, true, signal).then(function (full) {
+          if (generation !== scanGeneration) return;
+          render(full, false, false);
+          announce(
+            "Scan complete. " + full.findings.length + " findings across " +
+              groupFindings(full).length + " packages."
+          );
+          finish(
+            full.mode === "online"
+              ? "Online mode. Matched advisories were sent to " + providerLabel + "."
+              : "Local mode. Nothing left this machine."
+          );
+        });
+      })
+      .catch(function (error) {
+        if (generation !== scanGeneration) return;
+        if (error.name === "AbortError") {
+          records.querySelectorAll(".explanation.pending").forEach(function (node) {
+            node.classList.remove("pending");
+            node.textContent = "Explanation stopped. Matching data only.";
+          });
+          announce("Explanations stopped. Matches stay on screen.");
+          finish("Explanations stopped. Matches stay on screen.");
+          return;
+        }
+        fail(error.message);
+      })
+      .then(function () {
+        if (generation === scanGeneration) controller = null;
+      });
   }
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    errorBox.textContent = "";
-    button.disabled = true;
-    button.textContent = "Scanning";
-    summary.textContent = "Scanning";
+    errorText.textContent = "";
+    retryButton.hidden = true;
     exportStatus.textContent = "";
+    if (controller) controller.abort();
+    var generation = ++scanGeneration;
     var payload = {
       requirements_text: $("requirements").value,
       filename: currentFilename,
@@ -1051,35 +1689,21 @@ pyspark==2.4.0</textarea>
       compression_level: parseInt($("compression").value, 10),
       fail_on: failOn.value || null
     };
-    fetch("/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    })
-      .then(function (response) {
-        return response.json().then(function (body) {
-          if (!response.ok) throw new Error(body.detail || "Scan failed with HTTP " + response.status);
-          return body;
-        });
-      })
-      .then(function (data) {
-        scannedRequirements = payload.requirements_text;
-        scannedFilename = payload.filename;
-        render(data);
-        railStatus.textContent = data.mode === "online"
-          ? "Online mode. Matched advisories were sent to " + providerLabel + "."
-          : "Local mode. Nothing left this machine.";
-        button.textContent = "Scan dependencies";
-        syncMode();
-      })
-      .catch(function (error) {
-        fail(error.message);
-        summary.textContent = lastScan
-          ? lastScan.findings.length + " records from the last good scan"
-          : "No scan yet";
-        button.textContent = "Scan dependencies";
-        syncMode();
-      });
+    scannedRequirements = payload.requirements_text;
+    scannedFilename = payload.filename;
+    runScan(payload, generation);
+  });
+
+  stopButton.addEventListener("click", function () {
+    if (controller) controller.abort();
+  });
+
+  retryButton.addEventListener("click", function () {
+    if (form.requestSubmit) {
+      form.requestSubmit();
+    } else {
+      form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    }
   });
 
   $("ask-form").addEventListener("submit", function (event) {
@@ -1138,10 +1762,23 @@ pyspark==2.4.0</textarea>
       });
   });
 
-  document.querySelectorAll(".export-button").forEach(function (buttonNode) {
+  copyAll.addEventListener("click", function () {
+    if (!lastScan) {
+      exportStatus.textContent = "Run a scan before copying upgrades.";
+      return;
+    }
+    var lines = groupFindings(lastScan).map(upgradeLine).filter(Boolean);
+    if (!lines.length) {
+      exportStatus.textContent = "No published fixes to copy.";
+      return;
+    }
+    copyText(lines.join("\n"), "Copied " + lines.length + " upgrade lines.");
+  });
+
+  document.querySelectorAll(".export-button[data-format]").forEach(function (buttonNode) {
     buttonNode.addEventListener("click", function () {
       if (!lastScan) {
-        errorBox.textContent = "Run a scan before downloading an SBOM.";
+        exportStatus.textContent = "Run a scan before downloading an SBOM.";
         return;
       }
       var format = buttonNode.getAttribute("data-format");
@@ -1182,7 +1819,7 @@ pyspark==2.4.0</textarea>
             (format === "cyclonedx" ? "CycloneDX" : "SPDX") + " SBOM downloaded";
         })
         .catch(function (error) {
-          errorBox.textContent = error.message;
+          exportStatus.textContent = error.message;
         })
         .then(function () {
           buttonNode.disabled = false;
