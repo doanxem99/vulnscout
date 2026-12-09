@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       update-type: ${{ steps.meta.outputs.update-type }}
     steps:
