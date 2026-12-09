@@ -20,6 +20,8 @@ matter, why, and what to do first, with a source next to every claim.
   Plain code does this comparison; no model is involved.
 - Ranks findings by exploitation first (CISA KEV), then CVSS severity, then whether a
   fixed version is published.
+- Dashboard groups findings into package decisions: the highest published fix, advisory
+  count, a copyable upgrade line, and one authoritative FIX per advisory.
 - Explains each finding in plain language and names the fixed version, using only the
   matched advisories. Every claim must cite an advisory ID from that set.
 - Answers follow-up questions such as "which of these affect file uploads?" from the

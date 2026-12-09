@@ -176,8 +176,14 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         'id="gate-status"',
         'id="exports"',
         'id="export-status"',
-        'data-format="cyclonedx"',
-        'data-format="spdx"',
+        'id="copy-all"',
+        'id="stop-button"',
+        'id="retry-button"',
+        'id="summary-line"',
+        'id="ask-section"',
+        'id="scan-status"',
+        "data-format=\"cyclonedx\"",
+        "data-format=\"spdx\"",
         'fetch("/sbom"',
         "filename: currentFilename",
         "filename: scannedFilename",
@@ -185,8 +191,25 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         "not_checked",
         "height: 100vh",
         "Rust, Ruby and PHP",
+        "Copy all upgrades",
+        "Model summary withheld",
+        "No gate set",
+        "Deterministic fallback",
+        'data-package',
+        "aria-busy",
     ):
         assert token in page
+
+
+def test_api_explain_false_returns_matches_without_model_prose(tmp_path: Path):
+    fake = PromptAwareClient()
+    app, _ = _app(tmp_path, client=fake)
+    data = TestClient(app).post(
+        "/scan", json={"requirements_text": "requests==2.25.0", "explain": False}
+    ).json()
+    assert data["findings"]
+    assert data["explanations"] == []
+    assert fake.calls == 0
 
 
 def test_api_rejects_unknown_gate_level(tmp_path: Path):

@@ -44,48 +44,63 @@ Mono for record numbers, package versions, advisory IDs, stamps and links:
 Mono is functional here (identifiers and tabular numbers), not a costume.
 
 Scale: h1 `clamp(1.6rem, 2.6vw, 2.15rem)`; record title 1.05rem/650; body 0.95rem;
-reasons 0.75rem; functional micro-labels at 0.7rem minimum; prose measure 68ch.
+reasons 0.75rem; functional micro-labels at 0.75rem minimum; prose measure 68ch.
 
 ## Layout
 
 Two columns: a 23rem dark rail (input, mode, explanation length, scan action) and a fluid
 main column. The rail is sticky on desktop and stacks above the content below 900px. The
-main column opens with a record summary line, then the ranked record list, the no-match
-section, the follow-up question, and the limits notice.
+main column opens with a decision summary, then the package ledger, the no-match section, the
+export actions, the follow-up question, and the limits notice.
 
-Records: `3.4rem` rank gutter with a hairline divider, then the record body. Rank is
-1-based and zero-padded; ties are deterministic.
+The ledger has two levels. A package row answers "what do I upgrade": package and installed
+version, advisory count, worst severity or the known-exploited stamp, the highest published
+fix, and a copy action. Its native `<details>` expansion holds the advisory records. The
+package with the best rank opens by default; every other package stays collapsed. Advisory
+records keep the 3.4rem rank gutter with a hairline divider, inset under the package row.
+Rank is 1-based and zero-padded; ties are deterministic.
 
 ## Components
 
 - Stamp: square corners, 1px currentColor border, mono 0.7rem, uppercase, letterspaced.
+- Fix stamp: `FIX <version>` in the low/ok green; `NO FIX` in soft ink. The advisory
+  `fixed_version` is the only version authority on the page.
 - Scan button: paper fill on the dark rail, mono uppercase, 44px minimum height.
+- Stop control: outline button under the scan button, visible only while explanations run.
 - Record: hairline bottom border only; no cards, no shadows, no rounded containers.
-- Sources row: mono links to OSV, NVD and one advisory reference.
+- Package row: same hairline rhythm, no container chrome; the disclosure affordance reads
+  `show` / `hide` in mono.
+- Sources row: mono links to OSV, NVD and one named advisory reference.
 - Answer block: 1px left rule, prose, cited IDs as links.
 - Follow-up field: square 1px border, 44px minimum height.
 
 ## States
 
-Hover darkens actions; focus-visible draws a 2px outline (paper-tinted on the rail);
-disabled buttons drop to 55% opacity and change the label to the running action; errors
-print in stamp red inside the record column with `role="alert"`; the empty state explains
-that no published advisory matched and that this is not proof of safety. Loading disables
-the scan button and writes "Scanning" into the summary line. All advisory text is inserted
-with `textContent`, never `innerHTML`.
+Hover darkens actions; focus-visible draws a 2px outline (paper-tinted on the rail); the
+heading keeps a visible focus ring after a scan; disabled buttons drop to 55% opacity and
+change the label to the running action. A scan runs in two phases: `Matching` renders the
+deterministic packages and records immediately, then `Writing explanations` fills model
+prose; `Stop explanations` aborts the second phase and keeps the matched records. While a
+scan runs, the result list carries `aria-busy` and a stale note names the previous results.
+Errors print in stamp red inside the record column with `role="alert"`, receive focus, and
+offer `Try again`. The empty state explains that no published advisory matched and that this
+is not proof of safety. All advisory text is inserted with `textContent`, never `innerHTML`.
 
 ## Motion
 
-One authored moment: records settle in with a 120ms fade-and-lift, and a known-exploited
-stamp holds a vermilion fill for about a second after a scan, then returns to outline
-style. `prefers-reduced-motion: reduce` disables both.
+One authored moment: records settle in with a 160ms lift from an already-visible state, and
+a known-exploited stamp holds a vermilion fill until the next scan.
+`prefers-reduced-motion: reduce` removes the entrance motion but keeps the stamp fill, so the
+change cue survives.
 
 ## Accessibility
 
-WCAG 2.1 AA target: visible focus rings, 4.5:1 body contrast, 44px controls, labels for
-every input, `aria-live` on the summary and answer regions, severity printed as text,
-tables avoided in favour of a semantic ordered list, and the results heading receives
-programmatic focus after a scan for screen-reader users.
+WCAG 2.1 AA target: visible focus rings, 4.5:1 body and placeholder contrast, 44px controls,
+labels for every input, `aria-live` on the scan status and answer regions, severity printed
+as text, tables avoided in favour of a semantic list structure, and the results heading
+receives programmatic focus after a scan for screen-reader users. The package disclosure is
+native `<details>`/`<summary>`, every reference link names its advisory, and the error region
+takes focus on mobile.
 
 ## Known deliberate deviations
 
