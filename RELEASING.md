@@ -36,7 +36,7 @@ repository.
 5. Verify:
 
    ```bash
-   pip download vulnscout==0.8.0 --no-deps -d /tmp/vulnscout-release
+   pip download vulnscout==0.8.1 --no-deps -d /tmp/vulnscout-release
    ```
 
 ## After the first publish
