@@ -10,9 +10,12 @@ updates:
       - "examples/**"
       - "tests/**"
     groups:
-      python-minor-patch:
+      python-patch:
         patterns: ["*"]
-        update-types: [minor, patch]
+        update-types: [patch]
+      python-minor:
+        patterns: ["*"]
+        update-types: [minor]
 
   - package-ecosystem: github-actions
     directory: /
