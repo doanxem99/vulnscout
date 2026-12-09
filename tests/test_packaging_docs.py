@@ -82,11 +82,11 @@ def test_release_workflow_uses_trusted_publishing():
 
 def test_ci_workflow_runs_the_offline_suite():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    lock = (ROOT / "requirements.lock").read_text(encoding="utf-8")
+    lock = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "actions/setup-python" in workflow
     assert "python -m pytest -q" in workflow
     assert 'python-version: "3.12"' in workflow
-    assert "requirements.lock" in workflow
+    assert "requirements.txt" in workflow
     assert "pytest==" in lock and "fastapi==" in lock
 
 

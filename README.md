@@ -223,6 +223,13 @@ network, put it behind an authenticating reverse proxy and change the compose po
 A commented `ollama` service is provided; point `VULNSCOUT_LOCAL_BASE_URL` at it to run the
 model next to the app.
 
+## Dependency updates
+
+`.github/dependabot.yml` opens weekly grouped PRs for Python pins in `requirements.txt` and the
+floors in `pyproject.toml`, and monthly PRs for GitHub Actions. The
+`Dependabot auto-merge` workflow installs the updated pins, runs the suite, and squash-merges
+patch bumps only. Minor and major bumps wait for a human.
+
 ## Limits
 
 - Covers Python, npm/yarn/pnpm, Go, Rust, Ruby and PHP in version 1. Other ecosystems
@@ -246,6 +253,6 @@ Build a wheel with `python -m build --wheel`; the wheel ships the dashboard HTML
 `pip install dist/vulnscout-*.whl` in a clean environment serves the same page.
 
 Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/`, and model
-responses are faked. No network access is required. `requirements.lock` pins the exact
-versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.lock`
+responses are faked. No network access is required. `requirements.txt` pins the exact
+versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.txt`
 after a deliberate dependency change.
