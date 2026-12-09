@@ -42,12 +42,19 @@ Critique: `.impeccable/critique/2026-12-09T14-49-11Z__src-vulnscout-dashboard-st
 - Detector: only the accepted `cream-palette` deviation remains. Overlay: only the same.
 - Desktop 1440 and narrow 500 renders inspected from a captured DOM snapshot.
 
+## Verified after release
+
+- Stop control: a page-local MutationObserver clicked `Stop explanations` the moment it
+  appeared. The explanation request aborted; all 28 records and 5 packages stayed, all 28
+  pending placeholders became "Explanation stopped. Matching data only.", `aria-busy` cleared,
+  and the status read "Explanations stopped. Matches stay on screen." No console errors.
+- Keyboard order (Chrome DevTools Protocol, trusted Tab events): focus starts on the results
+  heading, then the package summary, its copy button, and each advisory link inside the opened
+  package. Reference links announced as "Reference for GHSA-…", not a repeated label.
+
 ## Known limits
 
-- The stop control was not clicked in a live run: the cached local model finished the
-  explanation pass too fast to catch it. The abort handler keeps matching data and replaces
-  the pending explanation text in code; this path was reviewed, not observed.
-- Keyboard tab order was not replayed end to end because the desktop browser bridge does not
-  deliver Tab presses while the Review pane is hidden; native `<summary>`/`<button>` markup
-  and the Lighthouse audit cover reachability.
-- Data freshness date is still absent; the API does not expose the last sync time.
+- Data freshness is still absent: `GET /health` and `/scan` do not expose the last sync time, so
+  there is nothing to verify. This is a missing feature, not an unverified claim.
+- Localization and 200% zoom were not exercised; the layout was inspected at 1440 and 500 CSS
+  pixels only.
