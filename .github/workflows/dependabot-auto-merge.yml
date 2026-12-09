@@ -1,0 +1,42 @@
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  patch-auto-merge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Read dependency metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Patch bumps merge only after this job installs the updated pins and runs the
+      # suite. Minor and major bumps stop here for a human.
+      - uses: actions/checkout@v5
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+      - uses: actions/setup-python@v6
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install pinned dependencies
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+        run: |
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+      - name: Test
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+        run: python -m pytest -q
+      - name: Merge the patch bump
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --squash --delete-branch "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
