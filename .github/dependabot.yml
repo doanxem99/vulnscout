@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
+    # The intentionally vulnerable example and parser fixtures must keep exact versions.
+    exclude-paths:
+      - "examples/**"
+      - "tests/**"
     groups:
       python-minor-patch:
         patterns: ["*"]
