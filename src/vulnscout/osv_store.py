@@ -442,6 +442,12 @@ class OSVStore:
             ).fetchall()
         return [(row[0], row[1]) for row in rows]
 
+    def latest_update(self) -> str | None:
+        """Newest advisory write time, used as the dashboard's data freshness date."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT MAX(updated_at) FROM advisories").fetchone()
+        return row[0] if row else None
+
     def is_in_kev(self, advisory: Advisory) -> bool:
         cves = (advisory.id, *advisory.aliases)
         placeholders = ",".join("?" for _ in cves)

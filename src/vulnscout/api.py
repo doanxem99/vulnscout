@@ -143,6 +143,7 @@ def create_app(
             "online_opt_in": settings.online_opt_in,
             "online_provider": online_provider_label(settings),
             "online_model": settings.online_model,
+            "data_updated_at": store.latest_update(),
         }
 
     @app.get("/", response_class=HTMLResponse)
@@ -161,6 +162,14 @@ def create_app(
         cache = ResponseCache(settings.db_path)
         try:
             source = _source_for(request.requirements_text, request.filename)
+            if not source.packages:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "no dependencies found in the request; paste at least one pinned "
+                        "dependency or choose a dependency file"
+                    ),
+                )
             result = scan_packages(
                 source.packages,
                 store,

@@ -53,18 +53,23 @@ main column. The rail is sticky on desktop and stacks above the content below 90
 main column opens with a decision summary, then the package ledger, the no-match section, the
 export actions, the follow-up question, and the limits notice.
 
-The ledger has two levels. A package row answers "what do I upgrade": package and installed
+The ledger has two levels. Packages are numbered 01-n in priority order; advisory records
+restart at 01 inside each package. A package row answers "what do I upgrade": installed
 version, advisory count, worst severity or the known-exploited stamp, the highest published
-fix, and a copy action. Its native `<details>` expansion holds the advisory records. The
-package with the best rank opens by default; every other package stays collapsed. Advisory
-records keep the 3.4rem rank gutter with a hairline divider, inset under the package row.
-Rank is 1-based and zero-padded; ties are deterministic.
+fix with a `fixes all N` note, and a copy action. Its native `<details>` expansion holds the
+advisory records. The first package opens by default; every other package stays collapsed.
+A ledger note states the ordering rule and the difference between the package fix and each
+advisory minimum. Advisory records keep the rank gutter with a hairline divider, inset under
+the package row.
 
 ## Components
 
 - Stamp: square corners, 1px currentColor border, mono 0.7rem, uppercase, letterspaced.
 - Fix stamp: `FIX <version>` in the low/ok green; `NO FIX` in soft ink. The advisory
-  `fixed_version` is the only version authority on the page.
+  `fixed_version` is the only version authority on the page. The package stamp carries a
+  `fixes all N` note and a title that states the highest-fix rule.
+- Model text: a `Model summary` micro-label; deterministic fix and action always precede it.
+  Prose that contradicts the advisory fix is withheld with the reason.
 - Scan button: paper fill on the dark rail, mono uppercase, 44px minimum height.
 - Stop control: outline button under the scan button, visible only while explanations run.
 - Record: hairline bottom border only; no cards, no shadows, no rounded containers.
@@ -83,8 +88,10 @@ deterministic packages and records immediately, then `Writing explanations` fill
 prose; `Stop explanations` aborts the second phase and keeps the matched records. While a
 scan runs, the result list carries `aria-busy` and a stale note names the previous results.
 Errors print in stamp red inside the record column with `role="alert"`, receive focus, and
-offer `Try again`. The empty state explains that no published advisory matched and that this
-is not proof of safety. All advisory text is inserted with `textContent`, never `innerHTML`.
+offer `Try again`. An empty dependency list never submits: the field shows an inline error
+and keeps the previous result. The empty state explains that no published advisory matched
+and that this is not proof of safety. The limits footer prints the last data update time from
+`/health`. All advisory text is inserted with `textContent`, never `innerHTML`.
 
 ## Motion
 
