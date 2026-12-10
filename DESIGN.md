@@ -54,20 +54,26 @@ main column opens with a decision summary, then the package ledger, the no-match
 export actions, the follow-up question, and the limits notice.
 
 The ledger has two levels. Packages are numbered 01-n in priority order; advisory records
-restart at 01 inside each package. A package row answers "what do I upgrade": installed
-version, advisory count, worst severity or the known-exploited stamp, the highest published
-fix with a `fixes all N` note, and a copy action. Its native `<details>` expansion holds the
-advisory records. The first package opens by default; every other package stays collapsed.
-A ledger note states the ordering rule and the difference between the package fix and each
-advisory minimum. Advisory records keep the rank gutter with a hairline divider, inset under
-the package row.
+restart at 01 inside each package. A toolbar above the ledger filters by package name or
+severity, sorts by priority, name or advisory count, and expands or collapses every package;
+the package numbers keep their priority position under any sort. A package row answers "what
+do I upgrade": installed version, advisory count, worst severity or the known-exploited
+stamp, the selected published fix with a scope note, and copy. Its native `<details>`
+expansion holds the advisory records. The first package opens by default; every other package
+stays collapsed. A ledger note states the ordering rule and the difference between the package
+fix and each advisory minimum. Advisory records keep the rank gutter with a hairline divider,
+inset under the package row.
 
 ## Components
 
 - Stamp: square corners, 1px currentColor border, mono 0.7rem, uppercase, letterspaced.
 - Fix stamp: `FIX <version>` in the low/ok green; `NO FIX` in soft ink. The advisory
   `fixed_version` is the only version authority on the page. The package stamp carries a
-  `fixes all N` note and a title that states the highest-fix rule.
+  scope note: `clears all N` for the highest fix, `clears top issue` for the minimum.
+- Fix choice: `Use minimum` / `Use highest` in the package action column, only when the two
+  differ. Copy follows the selected value; copy-all uses each package's selection.
+- Toolbar: paper-toned search, severity and sort controls at 44px, one `Expand all` /
+  `Collapse all` toggle, and a live `Showing N of M packages` count.
 - Model text: a `Model summary` micro-label; deterministic fix and action always precede it.
   Prose that contradicts the advisory fix is withheld with the reason.
 - Scan button: paper fill on the dark rail, mono uppercase, 44px minimum height.

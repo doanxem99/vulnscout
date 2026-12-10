@@ -362,7 +362,7 @@
 
   .package-line .package-details { min-width: 0; }
 
-  .package-line .copy-button { margin-top: 0.7rem; }
+  .package-line .copy-button { margin-top: 0; }
 
   .package-details > summary { list-style: none; cursor: pointer; }
 
@@ -434,6 +434,76 @@
     color: var(--ink-soft);
     max-width: 72ch;
   }
+
+  .ledger-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  .ledger-tools input[type="search"],
+  .ledger-tools select {
+    min-height: 2.75rem;
+    background: #f7f2e6;
+    border: 1px solid var(--ink-soft);
+    border-radius: 2px;
+    padding: 0 0.6rem;
+    font-size: 0.85rem;
+    color: var(--ink);
+  }
+
+  .ledger-tools input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+
+  .ledger-tools select { width: auto; flex: 0 1 11rem; }
+
+  .tool-button {
+    min-height: 2.75rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--action);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--action);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .tool-button:hover { background: var(--action); color: #fff; }
+
+  .ledger-count {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+
+  .package-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    align-items: flex-end;
+    margin-top: 0.7rem;
+  }
+
+  .fix-toggle {
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--ink-soft);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .fix-toggle:hover { border-color: var(--action); color: var(--action); }
 
   .model-label {
     margin: 0.7rem 0 0.15rem;
@@ -1086,6 +1156,29 @@ pyspark==2.4.0</textarea>
     <p class="visually-hidden" id="scan-status" role="status" aria-live="polite"></p>
     <p class="ledger-note" id="ledger-note" hidden>Ranked by known-exploited, then severity, then fixability. Package FIX is the highest published fix; each advisory shows its own minimum.</p>
 
+    <div class="ledger-tools" id="ledger-tools" hidden>
+      <label class="visually-hidden" for="package-search">Filter packages</label>
+      <input type="search" id="package-search" placeholder="Filter packages" autocomplete="off">
+      <label class="visually-hidden" for="severity-filter">Severity filter</label>
+      <select id="severity-filter">
+        <option value="all">All severities</option>
+        <option value="kev">Known exploited only</option>
+        <option value="critical">Critical</option>
+        <option value="high">High and above</option>
+        <option value="medium">Medium and above</option>
+      </select>
+      <label class="visually-hidden" for="sort-mode">Sort packages</label>
+      <select id="sort-mode">
+        <option value="priority">Priority order</option>
+        <option value="name">Package name</option>
+        <option value="advisories">Most advisories</option>
+      </select>
+      <button type="button" class="tool-button" id="toggle-all">Collapse all</button>
+      <span class="ledger-count" id="ledger-count" role="status"></span>
+    </div>
+
+    <p class="empty" id="filter-empty" hidden>No package matches this filter. Clear the search or widen the severity filter.</p>
+
     <div id="error" class="error" role="alert" tabindex="-1">
       <p id="error-text"></p>
       <button type="button" class="retry-button" id="retry-button" hidden>Try again</button>
@@ -1169,6 +1262,13 @@ pyspark==2.4.0</textarea>
   var inputError = $("input-error");
   var ledgerNote = $("ledger-note");
   var dataDate = $("data-date");
+  var ledgerTools = $("ledger-tools");
+  var packageSearch = $("package-search");
+  var severityFilter = $("severity-filter");
+  var sortMode = $("sort-mode");
+  var toggleAllButton = $("toggle-all");
+  var ledgerCount = $("ledger-count");
+  var filterEmpty = $("filter-empty");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var defaultLimits = limitsText.textContent;
   var lastScan = null;
@@ -1182,8 +1282,11 @@ pyspark==2.4.0</textarea>
   var explanationsLimited = false;
   var hasScanned = false;
   var busy = false;
+  var fixChoices = {};
+  var pendingView = false;
 
   var SEVERITY = { unknown: 0, low: 1, medium: 2, high: 3, critical: 4 };
+  var SEVERITY_FILTER = { medium: 2, high: 3, critical: 4 };
 
   function mode() {
     var checked = form.querySelector('input[name="mode"]:checked');
@@ -1327,6 +1430,24 @@ pyspark==2.4.0</textarea>
     return best;
   }
 
+  function minimumFix(group) {
+    var ranked = group.findings.slice().sort(function (a, b) { return a.rank - b.rank; });
+    for (var index = 0; index < ranked.length; index += 1) {
+      var fix = ranked[index].advisory && ranked[index].advisory.fixed_version;
+      if (fix) return fix;
+    }
+    return null;
+  }
+
+  function selectedFix(group) {
+    var highest = highestFix(group.findings);
+    if (fixChoices[group.key] === "minimum") {
+      var minimum = minimumFix(group);
+      if (minimum) return minimum;
+    }
+    return highest;
+  }
+
   function cleanSummary(text) {
     return String(text || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
   }
@@ -1373,8 +1494,7 @@ pyspark==2.4.0</textarea>
     );
   }
 
-  function upgradeLine(group) {
-    var fix = highestFix(group.findings);
+  function upgradeLine(group, fix) {
     if (!fix) return null;
     if (group.ecosystem === "PyPI") return group.name + "==" + fix;
     if (group.ecosystem === "npm" || group.ecosystem === "Go") return group.name + "@" + fix;
@@ -1522,8 +1642,11 @@ pyspark==2.4.0</textarea>
     return record;
   }
 
-  function renderPackage(group, index, pending, openPackages) {
-    var fix = highestFix(group.findings);
+  function renderPackage(group, number, pending, openPackages) {
+    var fix = selectedFix(group);
+    var highest = highestFix(group.findings);
+    var minimum = minimumFix(group);
+    var mode = fixChoices[group.key] === "minimum" ? "minimum" : "highest";
     var exploited = group.findings.some(function (finding) { return finding.in_kev; });
     var worst = "unknown";
     group.findings.forEach(function (finding) {
@@ -1536,11 +1659,11 @@ pyspark==2.4.0</textarea>
     var line = el("div", "package-line");
     var details = el("details", "package-details");
     details.setAttribute("data-package", group.key);
-    details.open = index === 0 || openPackages[group.key] === true;
+    details.open = number === 1 || openPackages[group.key] === true;
 
     var summaryNode = el("summary", "package-head");
     var main = el("div", "package-main");
-    main.appendChild(el("span", "package-index", String(index + 1).padStart(2, "0")));
+    main.appendChild(el("span", "package-index", String(number).padStart(2, "0")));
     main.appendChild(el("span", "package-name", group.name));
     main.appendChild(el("span", "package-version", group.version));
     if (group.ecosystem && group.ecosystem !== "PyPI") {
@@ -1559,10 +1682,18 @@ pyspark==2.4.0</textarea>
     var fixBox = el("div", "package-fix");
     if (fix) {
       var fixStamp = stamp("FIX " + fix, "fix");
-      fixStamp.title = "Highest published fix; clears all " + count + " advisories.";
+      fixStamp.title = mode === "minimum"
+        ? "Minimum published fix for the top-ranked advisory."
+        : "Highest published fix; clears all " + count + " advisories.";
       fixBox.appendChild(fixStamp);
       fixBox.appendChild(
-        el("span", "package-fix-note", count === 1 ? "fixes 1 advisory" : "fixes all " + count)
+        el(
+          "span",
+          "package-fix-note",
+          mode === "minimum"
+            ? (count === 1 ? "clears 1 advisory" : "clears top issue")
+            : (count === 1 ? "clears 1 advisory" : "clears all " + count)
+        )
       );
     } else {
       fixBox.appendChild(stamp("NO FIX", "nofix"));
@@ -1580,15 +1711,36 @@ pyspark==2.4.0</textarea>
     details.appendChild(list);
     line.appendChild(details);
 
+    var actions = el("div", "package-actions");
+    if (fix && minimum && highest && minimum !== highest) {
+      var fixToggle = el(
+        "button",
+        "fix-toggle",
+        mode === "minimum" ? "Use highest" : "Use minimum"
+      );
+      fixToggle.type = "button";
+      fixToggle.setAttribute(
+        "aria-label",
+        mode === "minimum"
+          ? "Use highest fix for " + group.name
+          : "Use minimum fix for " + group.name
+      );
+      fixToggle.addEventListener("click", function () {
+        fixChoices[group.key] = mode === "minimum" ? "highest" : "minimum";
+        renderLedger();
+      });
+      actions.appendChild(fixToggle);
+    }
     if (fix) {
       var copy = el("button", "copy-button", "Copy");
       copy.type = "button";
       copy.setAttribute("aria-label", "Copy upgrade for " + group.name);
       copy.addEventListener("click", function () {
-        copyText(upgradeLine(group), "Copied " + group.name + " upgrade.", copy);
+        copyText(upgradeLine(group, selectedFix(group)), "Copied " + group.name + " upgrade.", copy);
       });
-      line.appendChild(copy);
+      actions.appendChild(copy);
     }
+    if (actions.childNodes.length) line.appendChild(actions);
     item.appendChild(line);
     return item;
   }
@@ -1597,14 +1749,68 @@ pyspark==2.4.0</textarea>
     return level === "kev" ? "known-exploited" : level;
   }
 
-  function render(data, pending, focus) {
+  function matchesView(group) {
+    var term = packageSearch.value.trim().toLowerCase();
+    if (term && group.name.toLowerCase().indexOf(term) === -1) return false;
+    var filter = severityFilter.value;
+    if (filter === "kev") {
+      return group.findings.some(function (finding) { return finding.in_kev; });
+    }
+    if (SEVERITY_FILTER[filter]) {
+      var worst = 0;
+      group.findings.forEach(function (finding) {
+        worst = Math.max(worst, SEVERITY[severityKind(finding.advisory.severity)]);
+      });
+      return worst >= SEVERITY_FILTER[filter];
+    }
+    return true;
+  }
+
+  function sortGroups(groups, mode) {
+    groups.sort(function (a, b) {
+      if (mode === "name") return a.name.localeCompare(b.name);
+      if (mode === "advisories") {
+        return b.findings.length - a.findings.length || a.rank - b.rank;
+      }
+      return a.rank - b.rank;
+    });
+    return groups;
+  }
+
+  function syncToggleAll() {
+    var details = records.querySelectorAll("details");
+    var anyClosed = Array.prototype.some.call(details, function (node) { return !node.open; });
+    toggleAllButton.textContent = anyClosed ? "Expand all" : "Collapse all";
+  }
+
+  function renderLedger() {
+    if (!lastScan) return;
     var openPackages = {};
     records.querySelectorAll("details[open]").forEach(function (node) {
       openPackages[node.getAttribute("data-package")] = true;
     });
     records.textContent = "";
+
+    var all = groupFindings(lastScan);
+    var numbers = {};
+    all.forEach(function (group, index) { numbers[group.key] = index + 1; });
+    var visible = sortGroups(all.filter(matchesView), sortMode.value);
+
+    ledgerTools.hidden = all.length === 0;
+    ledgerCount.textContent = "Showing " + visible.length + " of " + all.length + " packages";
+    filterEmpty.hidden = all.length === 0 || visible.length !== 0;
+
+    visible.forEach(function (group) {
+      records.appendChild(renderPackage(group, numbers[group.key], pendingView, openPackages));
+    });
+    syncToggleAll();
+  }
+
+  function render(data, pending, focus) {
+    records.textContent = "";
     noMatchList.textContent = "";
     lastScan = data;
+    pendingView = pending;
     explanationsLimited = Boolean(data.explanations_truncated);
     hasScanned = true;
 
@@ -1622,12 +1828,12 @@ pyspark==2.4.0</textarea>
       var exploitedGroup = groups.filter(function (group) {
         return group.findings.some(function (finding) { return finding.in_kev; });
       })[0];
-      var exploitedFix = highestFix(exploitedGroup.findings);
+      var exploitedFix = selectedFix(exploitedGroup);
       summaryLine.textContent =
         exploited + (exploited === 1 ? " known-exploited issue" : " known-exploited issues") +
         " in " + exploitedGroup.name + ". " +
         (exploitedFix
-          ? "Upgrade to " + exploitedFix + " before release."
+          ? "Highest safe fix: " + exploitedFix + "."
           : "No fix is published; mitigate before release.");
       summaryDetail.textContent =
         packagesLabel + " · " + counts + (counts === 1 ? " advisory · " : " advisories · ") +
@@ -1638,8 +1844,7 @@ pyspark==2.4.0</textarea>
         counts + (counts === 1 ? " finding across " : " findings across ") +
         packagesLabel + "." +
         (firstFixGroup
-          ? " Start with " + firstFixGroup.name + " " + firstFixGroup.version +
-            " to " + highestFix(firstFixGroup.findings) + "."
+          ? " Highest fix: " + firstFixGroup.name + " " + selectedFix(firstFixGroup) + "."
           : "");
       summaryDetail.textContent =
         packagesLabel + " · " + counts + (counts === 1 ? " advisory · " : " advisories · ") +
@@ -1678,9 +1883,7 @@ pyspark==2.4.0</textarea>
       notChecked.textContent = "";
     }
 
-    groups.forEach(function (group, index) {
-      records.appendChild(renderPackage(group, index, pending, openPackages));
-    });
+    renderLedger();
 
     if (data.no_match.length) {
       noMatchSection.hidden = false;
@@ -1930,7 +2133,9 @@ pyspark==2.4.0</textarea>
       exportStatus.textContent = "Run a scan before copying upgrades.";
       return;
     }
-    var lines = groupFindings(lastScan).map(upgradeLine).filter(Boolean);
+    var lines = groupFindings(lastScan).map(function (group) {
+      return upgradeLine(group, selectedFix(group));
+    }).filter(Boolean);
     if (!lines.length) {
       exportStatus.textContent = "No published fixes to copy.";
       return;
@@ -1988,6 +2193,16 @@ pyspark==2.4.0</textarea>
           buttonNode.disabled = false;
         });
     });
+  });
+
+  packageSearch.addEventListener("input", renderLedger);
+  severityFilter.addEventListener("change", renderLedger);
+  sortMode.addEventListener("change", renderLedger);
+  toggleAllButton.addEventListener("click", function () {
+    var details = records.querySelectorAll("details");
+    var anyClosed = Array.prototype.some.call(details, function (node) { return !node.open; });
+    details.forEach(function (node) { node.open = anyClosed; });
+    syncToggleAll();
   });
 
   syncMode();
