@@ -58,6 +58,7 @@ def test_api_health_and_dashboard(tmp_path: Path):
     health = client.get("/health").json()
     assert health["status"] == "ok"
     assert health["mode"] == "local"
+    assert health["data_updated_at"]
     assert health["online_opt_in"] is False
     assert health["online_provider"] == "DeepSeek API"
     page = client.get("/")
@@ -182,6 +183,13 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         'id="summary-line"',
         'id="ask-section"',
         'id="scan-status"',
+        'id="input-error"',
+        'id="ledger-note"',
+        'id="data-date"',
+        'class="advanced"',
+        "Model summary",
+        "Deterministic fix",
+        "fixes all",
         "data-format=\"cyclonedx\"",
         "data-format=\"spdx\"",
         'fetch("/sbom"',
@@ -210,6 +218,14 @@ def test_api_explain_false_returns_matches_without_model_prose(tmp_path: Path):
     assert data["findings"]
     assert data["explanations"] == []
     assert fake.calls == 0
+
+
+def test_api_rejects_an_empty_dependency_list(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+    response = client.post("/scan", json={"requirements_text": "# only a comment\n"})
+    assert response.status_code == 400
+    assert "no dependencies found" in response.json()["detail"]
 
 
 def test_api_rejects_unknown_gate_level(tmp_path: Path):
