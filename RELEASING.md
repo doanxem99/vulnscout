@@ -27,8 +27,8 @@ repository.
 3. Tag and push:
 
    ```bash
-   git tag -a v0.9.2 -m "VulnScout 0.9.2"
-   git push origin v0.9.2
+   git tag -a v0.9.3 -m "VulnScout 0.9.3"
+   git push origin v0.9.3
    ```
 
 4. The `Release` workflow builds the sdist and wheel, runs `twine check`, and publishes with
@@ -36,12 +36,12 @@ repository.
 5. Verify:
 
    ```bash
-   pip download vulnscout==0.9.2 --no-deps -d /tmp/vulnscout-release
+   pip download vulnscout==0.9.3 --no-deps -d /tmp/vulnscout-release
    ```
 
 ## After the first publish
 
-- The reusable workflow installs `vulnscout==0.9.1` by default; pin a newer release when you
+- The reusable workflow installs `vulnscout==0.9.2` by default; pin a newer release when you
   cut one, or set `vulnscout-source: git+https://github.com/doanxem99/vulnscout@main` for the
   newest code.
 - The README install line is `pip install vulnscout`.
