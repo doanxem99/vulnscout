@@ -1101,7 +1101,7 @@ pyyaml==5.3.1
 jinja2==2.11.2
 urllib3==1.26.4
 pyspark==2.4.0</textarea>
-        <p class="file-name">Sample pins are loaded. Replace them with your own.</p>
+        <p class="file-name" id="sample-note">Sample pins are loaded. Replace them with your own.</p>
         <p class="field-error" id="input-error" role="alert" hidden></p>
       </div>
 
@@ -1272,6 +1272,7 @@ pyspark==2.4.0</textarea>
   var heading = $("results-heading");
   var fileInput = $("dependency-file");
   var fileName = $("file-name");
+  var sampleNote = $("sample-note");
   var failOn = $("fail-on");
   var gateStatus = $("gate-status");
   var exportsBox = $("exports");
@@ -1345,6 +1346,7 @@ pyspark==2.4.0</textarea>
       $("requirements").value = content;
       currentFilename = file.name;
       fileName.textContent = file.name;
+      sampleNote.textContent = "Loaded from " + file.name + ".";
       summaryLine.textContent = "File loaded, not scanned.";
       summaryDetail.textContent = "Scan to rank the findings.";
       errorText.textContent = "";
@@ -1360,6 +1362,7 @@ pyspark==2.4.0</textarea>
     }
     currentFilename = null;
     fileName.textContent = "Pasted text, no file";
+    sampleNote.textContent = "Using pasted text.";
     inputError.hidden = true;
     markInputChanged();
   });
