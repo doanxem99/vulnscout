@@ -28,7 +28,7 @@ repository.
 
    ```bash
    git tag -a v0.9.2 -m "VulnScout 0.9.2"
-   git push origin v0.9.1
+   git push origin v0.9.2
    ```
 
 4. The `Release` workflow builds the sdist and wheel, runs `twine check`, and publishes with
