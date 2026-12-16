@@ -36,7 +36,7 @@ Issues = "https://github.com/doanxem99/vulnscout/issues"
 Documentation = "https://github.com/doanxem99/vulnscout/blob/main/docs/ci.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "setuptools>=68"]
+dev = ["pytest>=8.0", "setuptools>=77"]
 
 [project.scripts]
 vulnscout = "vulnscout.cli:main"

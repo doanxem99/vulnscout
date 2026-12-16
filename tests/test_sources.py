@@ -419,6 +419,7 @@ def test_text_upload_errors_hide_temp_paths():
 
     cases = (
         ("poetry.lock", "[[package]\nname ="),
+        ("poetry.lock", '[[package]]\nname = "requests"\nversion = "not-a-version"\n'),
         ("uv.lock", "[[package]\nname ="),
         ("Pipfile.lock", "{not json"),
     )
@@ -429,6 +430,7 @@ def test_text_upload_errors_hide_temp_paths():
         assert name in message
         assert "/tmp/" not in message
         assert "tmp" not in message.lower()
+        assert caught.value.__cause__ is not None
 
 
 def test_text_upload_rejects_pyproject_with_a_clear_message():
