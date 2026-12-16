@@ -360,13 +360,9 @@
     align-items: start;
   }
 
-  .package-line .package-details { min-width: 0; }
+  .package-line .package-head { min-width: 0; }
 
   .package-line .copy-button { margin-top: 0; }
-
-  .package-details > summary { list-style: none; cursor: pointer; }
-
-  .package-details > summary::-webkit-details-marker { display: none; }
 
   .package-head {
     display: grid;
@@ -375,8 +371,6 @@
     align-items: baseline;
     padding: 1rem 0;
   }
-
-  .package-head:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
   .package-main {
     display: flex;
@@ -542,13 +536,23 @@
 
   .advanced[open] > summary { color: var(--rail-ink); }
 
-  .package-toggle { font-family: var(--mono); font-size: 0.75rem; color: var(--ink-soft); }
+  .package-toggle-button {
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--ink-soft);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
 
-  .package-toggle::after { content: "show"; }
+  .package-toggle-button:hover { border-color: var(--action); color: var(--action); }
 
-  .package-details[open] .package-toggle::after { content: "hide"; }
-
-  .package-records { padding: 0 0 0.5rem 2.9rem; }
+  .package-records { padding: 0 0 0.5rem 2.9rem; border-top: 1px solid var(--rule); }
 
   .package-records .record {
     grid-template-columns: 2.4rem minmax(0, 1fr);
@@ -642,7 +646,7 @@
     overflow-wrap: anywhere;
   }
 
-  .package-records { border-top: 1px solid var(--rule); }
+
 
   .stamp {
     display: inline-block;
@@ -1305,6 +1309,7 @@ pyspark==2.4.0</textarea>
   var hasScanned = false;
   var busy = false;
   var fixChoices = {};
+  var openPackagesState = {};
   var pendingView = false;
 
   var SEVERITY = { unknown: 0, low: 1, medium: 2, high: 3, critical: 4 };
@@ -1470,6 +1475,25 @@ pyspark==2.4.0</textarea>
       if (minimum) return minimum;
     }
     return highest;
+  }
+
+  function fixCoverage(group, candidate) {
+    if (!candidate) return { cleared: 0, open: group.findings.length };
+    var cleared = 0;
+    group.findings.forEach(function (finding) {
+      var fix = finding.advisory && finding.advisory.fixed_version;
+      if (fix && compareVersions(fix, candidate) <= 0) cleared += 1;
+    });
+    return { cleared: cleared, open: group.findings.length - cleared };
+  }
+
+  function coverageNote(group, candidate) {
+    var total = group.findings.length;
+    var coverage = fixCoverage(group, candidate);
+    if (coverage.cleared === total) {
+      return total === 1 ? "clears 1 advisory" : "clears all " + total;
+    }
+    return "fixes " + coverage.cleared + " of " + total + "; " + coverage.open + " open";
   }
 
   function cleanSummary(text) {
@@ -1666,7 +1690,7 @@ pyspark==2.4.0</textarea>
     return record;
   }
 
-  function renderPackage(group, number, pending, openPackages, fresh) {
+  function renderPackage(group, number, pending, openMap, fresh) {
     var fix = selectedFix(group);
     var highest = highestFix(group.findings);
     var minimum = minimumFix(group);
@@ -1680,12 +1704,9 @@ pyspark==2.4.0</textarea>
     var count = group.findings.length;
 
     var item = el("li", "package");
+    item.setAttribute("data-package", group.key);
     var line = el("div", "package-line");
-    var details = el("details", "package-details");
-    details.setAttribute("data-package", group.key);
-    details.open = number === 1 || openPackages[group.key] === true;
-
-    var summaryNode = el("summary", "package-head");
+    var head = el("div", "package-head");
     var main = el("div", "package-main");
     main.appendChild(el("span", "package-index", String(number).padStart(2, "0")));
     main.appendChild(el("span", "package-name", group.name));
@@ -1701,43 +1722,56 @@ pyspark==2.4.0</textarea>
     main.appendChild(
       el("span", "package-count", count + (count === 1 ? " advisory" : " advisories"))
     );
-    summaryNode.appendChild(main);
+    head.appendChild(main);
 
     var fixBox = el("div", "package-fix");
     if (fix) {
       var fixStamp = stamp("FIX " + fix, "fix");
       fixStamp.title = mode === "minimum"
-        ? "Minimum published fix for the top-ranked advisory."
-        : "Highest published fix; clears all " + count + " advisories.";
+        ? "Minimum fix for the top-ranked advisory; also clears advisories whose published fix is at or below it."
+        : "Highest published fix; clears advisories whose published fix is at or below it.";
       fixBox.appendChild(fixStamp);
-      fixBox.appendChild(
-        el(
-          "span",
-          "package-fix-note",
-          mode === "minimum"
-            ? (count === 1
-                ? "clears 1 advisory"
-                : "fixes 1 of " + count + "; " + (count - 1) + " open")
-            : (count === 1 ? "clears 1 advisory" : "clears all " + count)
-        )
-      );
+      fixBox.appendChild(el("span", "package-fix-note", coverageNote(group, fix)));
     } else {
       fixBox.appendChild(stamp("NO FIX", "nofix"));
     }
-    var toggle = el("span", "package-toggle", "");
-    toggle.setAttribute("aria-hidden", "true");
-    fixBox.appendChild(toggle);
-    summaryNode.appendChild(fixBox);
-    details.appendChild(summaryNode);
+    head.appendChild(fixBox);
+    line.appendChild(head);
 
+    var listId = "package-records-" + number;
+    var isOpen = Object.prototype.hasOwnProperty.call(openMap, group.key)
+      ? Boolean(openMap[group.key])
+      : number === 1;
     var list = el("ol", "package-records");
+    list.id = listId;
+    list.hidden = !isOpen;
     group.findings.forEach(function (finding, position) {
       list.appendChild(renderFinding(finding, pending, position + 1, fresh));
     });
-    details.appendChild(list);
-    line.appendChild(details);
 
     var actions = el("div", "package-actions");
+    var toggleBtn = el("button", "package-toggle-button", isOpen ? "Hide" : "Show");
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    toggleBtn.setAttribute("aria-controls", listId);
+    toggleBtn.setAttribute(
+      "aria-label",
+      (isOpen ? "Hide records for " : "Show records for ") + group.name
+    );
+    toggleBtn.addEventListener("click", function () {
+      isOpen = !isOpen;
+      openMap[group.key] = isOpen;
+      list.hidden = !isOpen;
+      toggleBtn.textContent = isOpen ? "Hide" : "Show";
+      toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      toggleBtn.setAttribute(
+        "aria-label",
+        (isOpen ? "Hide records for " : "Show records for ") + group.name
+      );
+      syncToggleAll();
+    });
+    actions.appendChild(toggleBtn);
+
     if (fix && minimum && highest && minimum !== highest) {
       var fixToggle = el(
         "button",
@@ -1769,8 +1803,9 @@ pyspark==2.4.0</textarea>
       });
       actions.appendChild(copy);
     }
-    if (actions.childNodes.length) line.appendChild(actions);
+    line.appendChild(actions);
     item.appendChild(line);
+    item.appendChild(list);
     return item;
   }
 
@@ -1807,10 +1842,13 @@ pyspark==2.4.0</textarea>
   }
 
   function syncToggleAll() {
-    var details = records.querySelectorAll("details");
-    var anyClosed = Array.prototype.some.call(details, function (node) { return !node.open; });
-    toggleAllButton.disabled = details.length === 0;
-    toggleAllButton.textContent = anyClosed ? "Expand all" : "Collapse all";
+    var toggles = records.querySelectorAll(".package-toggle-button");
+    var anyClosed = Array.prototype.some.call(toggles, function (node) {
+      return node.getAttribute("aria-expanded") !== "true";
+    });
+    toggleAllButton.disabled = toggles.length === 0;
+    toggleAllButton.textContent =
+      toggles.length === 0 ? "Expand all" : (anyClosed ? "Expand all" : "Collapse all");
   }
 
   function updateLedgerNote() {
@@ -1836,10 +1874,6 @@ pyspark==2.4.0</textarea>
 
   function renderLedger(focusKey, fresh) {
     if (!lastScan) return;
-    var openPackages = {};
-    records.querySelectorAll("details[open]").forEach(function (node) {
-      openPackages[node.getAttribute("data-package")] = true;
-    });
     records.textContent = "";
 
     var all = groupFindings(lastScan);
@@ -1853,19 +1887,23 @@ pyspark==2.4.0</textarea>
 
     visible.forEach(function (group) {
       records.appendChild(
-        renderPackage(group, numbers[group.key], pendingView, openPackages, Boolean(fresh))
+        renderPackage(
+          group,
+          numbers[group.key],
+          pendingView,
+          openPackagesState,
+          Boolean(fresh)
+        )
       );
     });
     syncToggleAll();
     updateLedgerNote();
 
     if (focusKey) {
-      var control = records.querySelector(
+      var host = records.querySelector(
         '[data-package="' + focusKey.replace(/"/g, '\\"') + '"]'
       );
-      var target = control
-        ? control.closest(".package").querySelector(".fix-toggle, .copy-button")
-        : null;
+      var target = host ? host.querySelector(".fix-toggle, .copy-button") : null;
       if (target) target.focus();
     }
   }
@@ -1882,6 +1920,7 @@ pyspark==2.4.0</textarea>
     records.textContent = "";
     noMatchList.textContent = "";
     lastScan = data;
+    openPackagesState = {};
     pendingView = pending;
     explanationsLimited = Boolean(data.explanations_truncated);
     hasScanned = true;
@@ -1900,21 +1939,25 @@ pyspark==2.4.0</textarea>
       var exploitedGroup = groups.filter(function (group) {
         return group.findings.some(function (finding) { return finding.in_kev; });
       })[0];
-      var exploitedFix = selectedFix(exploitedGroup);
+      var exploitedFix = highestFix(exploitedGroup.findings);
       summaryLine.textContent =
         exploited + (exploited === 1 ? " known-exploited issue" : " known-exploited issues") +
         " in " + exploitedGroup.name + ". " +
         (exploitedFix
-          ? "Highest safe fix: " + exploitedFix + "."
+          ? "Highest published fix: " + exploitedFix + "."
           : "No fix is published; mitigate before release.");
       summaryDetail.textContent = packageDetail(groups, packageCount, counts, fixable);
     } else {
       var firstFixGroup = groups.filter(function (group) { return highestFix(group.findings); })[0];
+      var scopeLabel = groups.length === packageCount
+        ? packagesLabel
+        : groups.length + " of " + packageCount + " packages";
       summaryLine.textContent =
         counts + (counts === 1 ? " finding across " : " findings across ") +
-        packagesLabel + "." +
+        scopeLabel + "." +
         (firstFixGroup
-          ? " Highest fix: " + firstFixGroup.name + " " + selectedFix(firstFixGroup) + "."
+          ? " Highest published fix: " + firstFixGroup.name + " " +
+            highestFix(firstFixGroup.findings) + "."
           : "");
       summaryDetail.textContent = packageDetail(groups, packageCount, counts, fixable);
     }
@@ -2276,10 +2319,14 @@ pyspark==2.4.0</textarea>
     packageSearch.focus();
   });
   toggleAllButton.addEventListener("click", function () {
-    var details = records.querySelectorAll("details");
-    var anyClosed = Array.prototype.some.call(details, function (node) { return !node.open; });
-    details.forEach(function (node) { node.open = anyClosed; });
-    syncToggleAll();
+    var toggles = records.querySelectorAll(".package-toggle-button");
+    var anyClosed = Array.prototype.some.call(toggles, function (node) {
+      return node.getAttribute("aria-expanded") !== "true";
+    });
+    records.querySelectorAll(".package").forEach(function (pkg) {
+      openPackagesState[pkg.getAttribute("data-package")] = anyClosed;
+    });
+    renderLedger();
   });
 
   syncMode();

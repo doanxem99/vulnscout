@@ -199,6 +199,9 @@ def test_dashboard_exposes_file_input_gate_and_sbom_controls(tmp_path: Path):
         "Model summary",
         "Deterministic fix",
         "clears all",
+        "package-toggle-button",
+        "fixCoverage",
+        "Highest published fix",
         "data-format=\"cyclonedx\"",
         "data-format=\"spdx\"",
         'fetch("/sbom"',
@@ -227,6 +230,16 @@ def test_api_explain_false_returns_matches_without_model_prose(tmp_path: Path):
     assert data["findings"]
     assert data["explanations"] == []
     assert fake.calls == 0
+
+
+def test_api_unpinned_error_hides_server_path(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    response = TestClient(app).post("/scan", json={"requirements_text": "requests"})
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "line 1" in detail
+    assert "pin it with ==" in detail
+    assert str(Path.cwd()) not in detail
 
 
 def test_api_rejects_an_empty_dependency_list(tmp_path: Path):

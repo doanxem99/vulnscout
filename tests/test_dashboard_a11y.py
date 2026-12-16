@@ -102,5 +102,6 @@ def test_no_image_without_alt_and_no_icon_only_controls():
 def test_dashboard_script_announces_busy_state():
     source = PAGE.read_text(encoding="utf-8")
     assert "aria-busy" in source
-    assert "aria-hidden" in source
+    assert "aria-expanded" in source
+    assert "aria-controls" in source
     assert "Model summary" in source

@@ -58,23 +58,26 @@ restart at 01 inside each package. A toolbar above the ledger filters by package
 severity, sorts by priority, name or advisory count, and expands or collapses every package;
 the package numbers keep their priority position under any sort. A package row answers "what
 do I upgrade": installed version, advisory count, worst severity or the known-exploited
-stamp, the selected published fix with a scope note, and copy. Its native `<details>`
-expansion holds the advisory records. The first package opens by default; every other package
-stays collapsed. A ledger note states the ordering rule and the difference between the package
-fix and each advisory minimum. Advisory records keep the rank gutter with a hairline divider,
-inset under the package row. Below 640px the package header, fix scope and actions stack in
-one column so the name never wraps per character.
+stamp, the selected published fix with a computed scope note, and the `Show` / `Hide`,
+`Use minimum` / `Use highest`, and `Copy` buttons. Header and actions precede the advisory
+records list in DOM and visual order, so keyboard focus reaches package actions before record
+links. The first package opens by default; every other package stays collapsed, and the open
+state survives filter, sort and fix rebuilds. A ledger note states the ordering rule and the
+difference between the package fix and each advisory minimum. Advisory records keep the rank
+gutter with a hairline divider, inset under the package row. Below 640px the package header
+and actions stack in one column so the name never wraps per character.
 
 ## Components
 
 - Stamp: square corners, 1px currentColor border, mono 0.7rem, uppercase, letterspaced.
 - Fix stamp: `FIX <version>` in the low/ok green; `NO FIX` in soft ink. The advisory
   `fixed_version` is the only version authority on the page. The package stamp carries a
-  scope note: `clears all N` for the highest fix, `clears top issue` for the minimum.
+  computed scope note: `clears all N` when every advisory has a fix at or below the value,
+  otherwise `fixes X of N; Y open`.
 - Fix choice: `Use minimum` / `Use highest` in the package action column, only when the two
-  differ. Minimum reads `fixes 1 of N; N-1 open`; highest reads `clears all N`. The ledger
-  note follows the active sort and the selected fix mode. Copy follows the selected value;
-  copy-all uses each package's selection.
+  differ. Minimum is the top-ranked advisory's fix; both choices compute cleared coverage
+  against every advisory `fixed_version`. The ledger note follows the active sort and the
+  selected fix mode. Copy follows the selected value; copy-all uses each package's selection.
 - Toolbar: paper-toned search, severity and sort controls at 44px, one `Expand all` /
   `Collapse all` toggle, and a live `Showing N of M packages` count.
 - Model text: a `Model summary` micro-label; deterministic fix and action always precede it.
@@ -82,8 +85,8 @@ one column so the name never wraps per character.
 - Scan button: paper fill on the dark rail, mono uppercase, 44px minimum height.
 - Stop control: outline button under the scan button, visible only while explanations run.
 - Record: hairline bottom border only; no cards, no shadows, no rounded containers.
-- Package row: same hairline rhythm, no container chrome; the disclosure affordance reads
-  `show` / `hide` in mono.
+- Package row: same hairline rhythm, no container chrome; the disclosure is a 44px
+  `Show` / `Hide` button with `aria-expanded` and `aria-controls`.
 - Sources row: mono links to OSV, NVD and one named advisory reference.
 - Answer block: 1px left rule, prose, cited IDs as links.
 - Follow-up field: square 1px border, 44px minimum height.
@@ -114,9 +117,9 @@ change cue survives.
 WCAG 2.1 AA target: visible focus rings, 4.5:1 body and placeholder contrast, 44px controls,
 labels for every input, `aria-live` on the scan status and answer regions, severity printed
 as text, tables avoided in favour of a semantic list structure, and the results heading
-receives programmatic focus after a scan for screen-reader users. The package disclosure is
-native `<details>`/`<summary>`, every reference link names its advisory, and the error region
-takes focus on mobile.
+receives programmatic focus after a scan for screen-reader users. The package disclosure is a
+`Show` / `Hide` button with `aria-expanded` and `aria-controls`; actions precede records in
+DOM order. Every reference link names its advisory, and the error region takes focus on mobile.
 
 ## Known deliberate deviations
 
