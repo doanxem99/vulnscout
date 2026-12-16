@@ -750,7 +750,10 @@ def load_dependencies_text(
         with tempfile.TemporaryDirectory() as directory:
             temp_path = Path(directory) / name
             temp_path.write_text(content, encoding="utf-8")
-            packages, skipped = text_loaders[name](temp_path)
+            try:
+                packages, skipped = text_loaders[name](temp_path)
+            except SourceError as exc:
+                raise SourceError(str(exc).replace(str(temp_path), filename)) from exc
         skipped = [item.replace(str(temp_path), filename) for item in skipped]
         return LoadedSource(packages, name, None, tuple(skipped))
     if name == "pyproject.toml":

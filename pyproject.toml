@@ -1,12 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "vulnscout"
-version = "0.9.3"
+version = "0.9.4"
 description = "Turns a dependency vulnerability scan into a ranked, source-cited action list."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "doanxem99" }]
 keywords = ["security", "vulnerability", "osv", "sbom", "supply-chain", "cisa-kev"]
@@ -34,7 +36,7 @@ Issues = "https://github.com/doanxem99/vulnscout/issues"
 Documentation = "https://github.com/doanxem99/vulnscout/blob/main/docs/ci.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "setuptools>=68"]
+dev = ["pytest>=8.0", "setuptools>=77"]
 
 [project.scripts]
 vulnscout = "vulnscout.cli:main"

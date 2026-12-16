@@ -7,11 +7,21 @@ matter, why, and what to do first, with a source next to every claim.
 ## Demos
 
 - `demos/vulnscout-full-demo.mp4` — full tour in four recorded parts: scan and read, triage and choose the fix, ask a follow-up, and load `Cargo.lock` and `composer.lock` through the file picker (2 min 02 s).
-- `demos/vulnscout-cargo-demo.mp4` — load a Cargo.lock, scan with a high gate, export CycloneDX (25 s).
-- `demos/vulnscout-lockfile-demo.mp4` — load an npm lockfile, scan with a high gate, export CycloneDX (38 s).
-- `demos/vulnscout-dashboard.mp4` — paste a pinned dependency, scan, ranked records with fix and source (33 s; earlier dashboard).
 - `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
-- `demos/vulnscout-demo.mp4` — earlier clip of the same dashboard flow.
+
+## Screenshots
+
+![Dashboard after scanning five pinned dependencies](https://raw.githubusercontent.com/doanxem99/vulnscout/main/docs/images/dashboard-scan.png)
+
+*Scan result: one known-exploited issue, package decisions, and per-advisory records.*
+
+![Triage toolbar with severity filter, sort and per-package fix choice](https://raw.githubusercontent.com/doanxem99/vulnscout/main/docs/images/dashboard-triage.png)
+
+*Triage: search, severity filter, sort, and highest vs minimum fix choice with computed coverage.*
+
+![Composer lockfile scan showing Packagist findings](https://raw.githubusercontent.com/doanxem99/vulnscout/main/docs/images/dashboard-lockfile.png)
+
+*Lockfiles: `composer.lock` loaded through the file picker; findings carry the Packagist stamp.*
 
 ## What it does
 
@@ -220,6 +230,9 @@ See [docs/ci.md](docs/ci.md) for the input table and the exit-code contract.
 docker compose up --build
 ```
 
+A prebuilt image is published to GHCR on release tags:
+`docker pull ghcr.io/doanxem99/vulnscout:latest`.
+
 The container serves the dashboard on `127.0.0.1:8000` and keeps the SQLite database in
 `./data`. The API has no authentication: it binds to loopback on purpose. To expose it on a
 network, put it behind an authenticating reverse proxy and change the compose port binding.
@@ -259,3 +272,7 @@ Tests run offline: captured OSV and CISA KEV records live under `tests/fixtures/
 responses are faked. No network access is required. `requirements.txt` pins the exact
 versions CI installs; regenerate it with `pip freeze | grep -v '^-e' > requirements.txt`
 after a deliberate dependency change.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

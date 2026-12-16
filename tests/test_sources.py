@@ -414,6 +414,25 @@ def test_text_upload_parses_poetry_uv_and_pipfile(tmp_path: Path):
         assert loaded.packages
 
 
+def test_text_upload_errors_hide_temp_paths():
+    from vulnscout.sources import load_dependencies_text
+
+    cases = (
+        ("poetry.lock", "[[package]\nname ="),
+        ("poetry.lock", '[[package]]\nname = "requests"\nversion = "not-a-version"\n'),
+        ("uv.lock", "[[package]\nname ="),
+        ("Pipfile.lock", "{not json"),
+    )
+    for name, text in cases:
+        with pytest.raises(SourceError) as caught:
+            load_dependencies_text(text, name)
+        message = str(caught.value)
+        assert name in message
+        assert "/tmp/" not in message
+        assert "tmp" not in message.lower()
+        assert caught.value.__cause__ is not None
+
+
 def test_text_upload_rejects_pyproject_with_a_clear_message():
     from vulnscout.sources import load_dependencies_text
 
