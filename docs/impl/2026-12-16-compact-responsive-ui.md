@@ -30,7 +30,8 @@ Make the dashboard visually denser with smaller button padding and fix the cramp
 - Interaction checks at 390px: Hide/Show toggles `aria-expanded`, Use minimum/highest swaps
   `FIX 3.4.4 clears all 7` and `FIX 3.1.3 fixes 3 of 7; 4 open`; no console errors.
 - Touch emulation (`hasTouch`, 390/360/320px): zero overflow; controls 44px tall; form text
-  16px to prevent mobile focus zoom; rail height 729px at 390px.
+  16px to prevent mobile focus zoom, including Advanced compression and fail-on selects;
+  rail height 729px at 390px (874px with Advanced open).
 - `pytest -q`: 215 passed. Detector: only the accepted `cream-palette` finding.
 - README screenshots refreshed from the compact UI at 1280x800.
 
