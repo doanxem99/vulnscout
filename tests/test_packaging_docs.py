@@ -107,7 +107,7 @@ def test_built_wheel_contains_dashboard(tmp_path: Path):
 
     source = tmp_path / "source"
     source.mkdir()
-    for name in ("pyproject.toml", "README.md"):
+    for name in ("pyproject.toml", "README.md", "LICENSE"):
         shutil.copy2(ROOT / name, source / name)
     shutil.copytree(ROOT / "src", source / "src")
     wheels = tmp_path / "wheels"
@@ -131,5 +131,17 @@ def test_built_wheel_contains_dashboard(tmp_path: Path):
     names = archive.namelist()
     assert "vulnscout/dashboard/static/index.html" in names
     assert "vulnscout/cli.py" in names
+    assert any(name.endswith("/LICENSE") for name in names)
     entry_points = next(name for name in names if name.endswith("entry_points.txt"))
     assert "vulnscout = vulnscout.cli:main" in archive.read(entry_points).decode("utf-8")
+
+
+def test_license_and_readme_screenshots_present():
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert "Apache License" in license_text
+    assert "Version 2.0, January 2004" in license_text
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in ("dashboard-scan.png", "dashboard-triage.png", "dashboard-lockfile.png"):
+        assert (ROOT / "docs" / "images" / name).is_file()
+        assert name in readme
+    assert "## License" in readme
