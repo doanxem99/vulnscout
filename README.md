@@ -6,7 +6,7 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## Demos
 
-- `demos/vulnscout-full-demo.mp4` — full tour in four recorded parts: scan and read, triage and choose the fix, ask a follow-up, and load `Cargo.lock` and `composer.lock` through the file picker (2 min 02 s).
+- `demos/vulnscout-full-demo.mp4` — full tour in four recorded parts: scan and read, triage and choose the fix, ask a follow-up, and load `Cargo.lock` and `composer.lock` through the file picker (2 min 04 s).
 - `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
 
 ## Screenshots
