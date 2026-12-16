@@ -48,14 +48,14 @@
 
   .shell {
     display: grid;
-    grid-template-columns: 23rem minmax(0, 1fr);
+    grid-template-columns: 20rem minmax(0, 1fr);
     min-height: 100vh;
   }
 
   .rail {
     background: var(--rail);
     color: var(--rail-ink);
-    padding: 1.75rem 1.5rem 2.5rem;
+    padding: 1rem 1.1rem 1.2rem;
     position: sticky;
     top: 0;
     align-self: start;
@@ -70,12 +70,12 @@
     justify-content: space-between;
     gap: 1rem;
     border-bottom: 1px solid #37424b;
-    padding-bottom: 0.9rem;
+    padding-bottom: 0.6rem;
   }
 
   .brand-name {
     font-family: var(--mono);
-    font-size: 1.35rem;
+    font-size: 1.2rem;
     font-weight: 700;
     letter-spacing: -0.01em;
     margin: 0;
@@ -90,14 +90,14 @@
   }
 
   .rail-lede {
-    margin: 1rem 0 1.5rem;
-    font-size: 0.86rem;
-    line-height: 1.5;
+    margin: 0.55rem 0 0.75rem;
+    font-size: 0.82rem;
+    line-height: 1.4;
     color: var(--rail-soft);
-    max-width: 30ch;
+    max-width: none;
   }
 
-  .field { margin-bottom: 1.4rem; }
+  .field { margin-bottom: 0.75rem; }
 
   .field-label {
     display: block;
@@ -106,12 +106,12 @@
     letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--rail-soft);
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.25rem;
   }
 
   .mode-group {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.25rem;
     border: 0;
     margin: 0;
     padding: 0;
@@ -120,7 +120,7 @@
   .mode-option {
     display: flex;
     align-items: flex-start;
-    gap: 0.55rem;
+    gap: 0.45rem;
     font-size: 0.85rem;
     cursor: pointer;
   }
@@ -136,7 +136,7 @@
     display: block;
     font-size: 0.75rem;
     color: var(--rail-soft);
-    margin-top: 0.1rem;
+    margin-top: 0;
   }
 
   .optin {
@@ -144,10 +144,10 @@
     gap: 0.55rem;
     align-items: flex-start;
     border: 1px dashed #6c747a;
-    padding: 0.6rem 0.7rem;
-    margin-top: 0.6rem;
-    font-size: 0.76rem;
-    line-height: 1.45;
+    padding: 0.45rem 0.5rem;
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
     color: #e5d9bc;
   }
 
@@ -167,16 +167,16 @@
 
   textarea {
     width: 100%;
-    min-height: 11rem;
+    min-height: 6.5rem;
     resize: vertical;
     background: #12181d;
     color: #e9e1cd;
     border: 1px solid #46525b;
     border-radius: 2px;
-    padding: 0.7rem 0.8rem;
+    padding: 0.45rem 0.55rem;
     font-family: var(--mono);
-    font-size: 0.8rem;
-    line-height: 1.6;
+    font-size: 0.78rem;
+    line-height: 1.45;
     caret-color: #e9e1cd;
     scrollbar-color: #43505a #12181d;
   }
@@ -185,18 +185,18 @@
 
   select {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     background: #12181d;
     color: #e9e1cd;
     border: 1px solid #46525b;
     border-radius: 2px;
-    padding: 0.5rem 0.6rem;
+    padding: 0 0.45rem;
     font-size: 0.8rem;
   }
 
   .scan-button {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     border: 0;
     border-radius: 2px;
     background: var(--paper);
@@ -218,7 +218,7 @@
 
   .stop-button {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     margin-top: 0.6rem;
     border: 1px solid #6c747a;
     border-radius: 2px;
@@ -234,10 +234,10 @@
   .stop-button:hover { background: #2a343c; }
 
   .hint {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: var(--rail-soft);
-    line-height: 1.5;
-    margin: 0.9rem 0 0;
+    line-height: 1.35;
+    margin: 0.45rem 0 0;
   }
 
   .hint code {
@@ -248,8 +248,8 @@
   }
 
   .rail-status {
-    margin-top: 1.6rem;
-    padding-top: 0.9rem;
+    margin-top: 0.7rem;
+    padding-top: 0.5rem;
     border-top: 1px solid #37424b;
     font-family: var(--mono);
     font-size: 0.75rem;
@@ -259,7 +259,7 @@
   }
 
   main {
-    padding: 2.25rem clamp(1.25rem, 4vw, 3.5rem) 4rem;
+    padding: 1.1rem clamp(1rem, 3vw, 2.2rem) 2rem;
     max-width: 82rem;
   }
 
@@ -267,20 +267,20 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.55rem;
+    gap: 0.3rem;
     border-bottom: 2px solid var(--ink);
-    padding-bottom: 0.85rem;
+    padding-bottom: 0.5rem;
   }
 
   h1 {
     margin: 0;
-    font-size: clamp(1.6rem, 2.6vw, 2.15rem);
-    line-height: 1.1;
+    font-size: clamp(1.35rem, 2vw, 1.7rem);
+    line-height: 1.15;
     letter-spacing: -0.02em;
     font-weight: 700;
   }
 
-  h1:focus {
+  h1:focus-visible {
     outline: 2px solid var(--action);
     outline-offset: 6px;
   }
@@ -293,14 +293,14 @@
 
   .summary-line {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: 0.9rem;
     font-weight: 650;
-    line-height: 1.35;
+    line-height: 1.3;
     color: var(--ink);
   }
 
   .summary-detail {
-    margin: 0.22rem 0 0;
+    margin: 0.12rem 0 0;
     font-family: var(--mono);
     font-size: 0.75rem;
     letter-spacing: 0.04em;
@@ -315,7 +315,7 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    margin: 2.2rem 0 0.8rem;
+    margin: 1.2rem 0 0.5rem;
     font-weight: 700;
   }
 
@@ -328,9 +328,9 @@
 
   .record {
     display: grid;
-    grid-template-columns: 3.4rem minmax(0, 1fr);
-    gap: 0 1.1rem;
-    padding: 1.4rem 0 1.5rem;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    gap: 0 0.85rem;
+    padding: 0.75rem 0 0.8rem;
     border-bottom: 1px solid var(--rule);
     animation: record-in 160ms ease-out both;
   }
@@ -355,8 +355,8 @@
 
   .package-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
     align-items: start;
   }
 
@@ -367,36 +367,36 @@
   .package-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.4rem 1rem;
+    gap: 0.25rem 0.75rem;
     align-items: baseline;
-    padding: 1rem 0;
+    padding: 0.5rem 0;
   }
 
   .package-main {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.3rem 0.7rem;
+    gap: 0.2rem 0.5rem;
     min-width: 0;
   }
 
   .package-name {
     font-family: var(--mono);
-    font-size: 0.98rem;
+    font-size: 0.9rem;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
 
   .package-index {
     font-family: var(--mono);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
   }
 
   .package-version {
     font-family: var(--mono);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
   }
@@ -412,7 +412,7 @@
     justify-self: end;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
   }
 
   .package-fix-note {
@@ -422,8 +422,8 @@
   }
 
   .ledger-note {
-    margin: 0.9rem 0 0;
-    font-size: 0.82rem;
+    margin: 0.4rem 0 0;
+    font-size: 0.78rem;
     color: var(--ink-soft);
     max-width: 72ch;
   }
@@ -431,31 +431,31 @@
   .ledger-tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.4rem;
     align-items: center;
-    margin-top: 1rem;
+    margin-top: 0.55rem;
   }
 
   .ledger-tools input[type="search"],
   .ledger-tools select {
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     background: #f7f2e6;
     border: 1px solid var(--ink-soft);
     border-radius: 2px;
-    padding: 0 0.6rem;
-    font-size: 0.85rem;
+    padding: 0 0.5rem;
+    font-size: 0.82rem;
     color: var(--ink);
   }
 
-  .ledger-tools input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+  .ledger-tools input[type="search"] { flex: 1 1 10rem; min-width: 9rem; }
 
   .ledger-tools input::placeholder { color: var(--ink-soft); opacity: 1; }
 
-  .ledger-tools select { width: auto; flex: 0 1 11rem; }
+  .ledger-tools select { width: auto; flex: 0 1 auto; max-width: 15rem; }
 
   .tool-button {
-    min-height: 2.75rem;
-    padding: 0 0.8rem;
+    min-height: 2.25rem;
+    padding: 0 0.55rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: transparent;
@@ -478,19 +478,22 @@
     font-family: var(--mono);
     font-size: 0.75rem;
     color: var(--ink-soft);
+    white-space: nowrap;
   }
 
   .package-actions {
     display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    align-items: flex-end;
-    margin-top: 0.7rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 0;
   }
 
   .fix-toggle {
-    min-height: 2.75rem;
-    padding: 0 0.7rem;
+    min-height: 2.25rem;
+    padding: 0 0.55rem;
     border: 1px solid var(--ink-soft);
     border-radius: 2px;
     background: transparent;
@@ -537,8 +540,8 @@
   .advanced[open] > summary { color: var(--rail-ink); }
 
   .package-toggle-button {
-    min-height: 2.75rem;
-    padding: 0 0.7rem;
+    min-height: 2.25rem;
+    padding: 0 0.55rem;
     border: 1px solid var(--ink-soft);
     border-radius: 2px;
     background: transparent;
@@ -552,18 +555,18 @@
 
   .package-toggle-button:hover { border-color: var(--action); color: var(--action); }
 
-  .package-records { padding: 0 0 0.5rem 2.9rem; border-top: 1px solid var(--rule); }
+  .package-records { padding: 0 0 0.35rem 2.2rem; border-top: 1px solid var(--rule); }
 
   .package-records .record {
-    grid-template-columns: 2.4rem minmax(0, 1fr);
-    padding-top: 1rem;
+    grid-template-columns: 2.1rem minmax(0, 1fr);
+    padding-top: 0.6rem;
   }
 
   .package-records .record:last-child { border-bottom: 0; }
 
   .copy-button {
-    min-height: 2.75rem;
-    padding: 0 0.7rem;
+    min-height: 2.25rem;
+    padding: 0 0.55rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: transparent;
@@ -584,7 +587,7 @@
 
   #no-match-list {
     list-style: none;
-    margin: 0.8rem 0 0;
+    margin: 0.5rem 0 0;
     padding: 0;
     border-top: 1px solid var(--rule);
   }
@@ -592,13 +595,13 @@
   #no-match-list li {
     font-family: var(--mono);
     font-size: 0.85rem;
-    padding: 0.55rem 0;
+    padding: 0.4rem 0;
     border-bottom: 1px solid var(--rule);
   }
 
   .data-date {
     display: block;
-    margin-top: 0.45rem;
+    margin-top: 0.25rem;
     font-family: var(--mono);
     font-size: 0.75rem;
     color: var(--ink-soft);
@@ -606,12 +609,12 @@
 
   .record-no {
     font-family: var(--mono);
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--ink-soft);
     border-right: 1px solid var(--rule);
-    padding-right: 0.7rem;
+    padding-right: 0.55rem;
     line-height: 1.3;
   }
 
@@ -621,8 +624,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem 0.7rem;
-    margin-bottom: 0.35rem;
+    gap: 0.4rem 0.5rem;
+    margin-bottom: 0.2rem;
   }
 
   .pkg {
@@ -695,9 +698,9 @@
   }
 
   .record h2 {
-    margin: 0.15rem 0 0.4rem;
-    font-size: 1.05rem;
-    line-height: 1.35;
+    margin: 0.08rem 0 0.25rem;
+    font-size: 0.98rem;
+    line-height: 1.3;
     font-weight: 650;
     max-width: 68ch;
     text-wrap: balance;
@@ -711,8 +714,8 @@
     list-style: none;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 0.9rem;
-    margin: 0 0 0.55rem;
+    gap: 0.15rem 0.75rem;
+    margin: 0 0 0.35rem;
     padding: 0;
     font-size: 0.75rem;
     color: var(--ink-soft);
@@ -728,14 +731,14 @@
   }
 
   .explanation {
-    margin: 0 0 0.5rem;
+    margin: 0 0 0.3rem;
     max-width: 68ch;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
   }
 
   .action-line {
-    margin: 0 0 0.5rem;
-    font-size: 0.88rem;
+    margin: 0 0 0.3rem;
+    font-size: 0.84rem;
   }
 
   .action-line .label {
@@ -753,7 +756,7 @@
     align-items: baseline;
     gap: 0.25rem 0.9rem;
     font-family: var(--mono);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     margin: 0;
   }
 
@@ -773,16 +776,16 @@
   a:hover { color: var(--action-dark); }
 
   .refused {
-    margin: 0 0 0.5rem;
+    margin: 0 0 0.3rem;
     border-top: 1px solid var(--rule);
-    padding-top: 0.45rem;
-    font-size: 0.82rem;
+    padding-top: 0.3rem;
+    font-size: 0.78rem;
     color: var(--stamp);
     max-width: 68ch;
   }
 
   .empty {
-    padding: 1.4rem 0;
+    padding: 0.8rem 0;
     max-width: 62ch;
     color: var(--ink-soft);
   }
@@ -803,12 +806,12 @@
 
   .file-input {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     color: var(--rail-ink);
     background: #12181d;
     border: 1px dashed #46525b;
     border-radius: 2px;
-    padding: 0.45rem;
+    padding: 0.25rem 0.35rem;
     font-family: var(--mono);
     font-size: 0.75rem;
   }
@@ -820,7 +823,7 @@
     color: var(--rail-ink);
     font-family: var(--mono);
     font-size: 0.75rem;
-    padding: 0.3rem 0.5rem;
+    padding: 0.2rem 0.45rem;
     cursor: pointer;
   }
 
@@ -833,9 +836,9 @@
   }
 
   .gate-line {
-    margin: 1rem 0 0;
+    margin: 0.5rem 0 0;
     border-top: 1px solid var(--rule);
-    padding-top: 0.6rem;
+    padding-top: 0.3rem;
     font-family: var(--mono);
     font-size: 0.78rem;
     letter-spacing: 0.03em;
@@ -865,8 +868,8 @@
   }
 
   .export-button {
-    min-height: 2.75rem;
-    padding: 0 0.9rem;
+    min-height: 2.25rem;
+    padding: 0 0.6rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: transparent;
@@ -891,33 +894,33 @@
   .stamp-ecosystem { color: var(--action); }
 
   .ask {
-    margin-top: 2.6rem;
+    margin-top: 1.4rem;
     border-top: 1px solid var(--ink);
-    padding-top: 1.1rem;
+    padding-top: 0.65rem;
   }
 
   .ask-row {
     display: flex;
-    gap: 0.6rem;
+    gap: 0.4rem;
     flex-wrap: wrap;
   }
 
   .ask input[type="text"] {
     flex: 1 1 18rem;
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     background: #f7f2e6;
     border: 1px solid var(--ink-soft);
     border-radius: 2px;
-    padding: 0.55rem 0.7rem;
-    font-size: 0.9rem;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.86rem;
   }
 
   .ask input::placeholder { color: var(--ink-soft); opacity: 1; }
 
   .ask-button {
-    min-height: 2.75rem;
-    padding: 0 1.1rem;
+    min-height: 2.25rem;
+    padding: 0 0.65rem;
     border: 1px solid var(--action);
     border-radius: 2px;
     background: var(--action);
@@ -935,24 +938,24 @@
   .ask-button:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .answer {
-    margin-top: 1rem;
+    margin-top: 0.6rem;
     max-width: 68ch;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     border-left: 1px solid var(--rule);
-    padding-left: 1rem;
+    padding-left: 0.8rem;
   }
 
   .answer .cites {
     font-family: var(--mono);
     font-size: 0.76rem;
-    margin: 0.4rem 0 0;
+    margin: 0.25rem 0 0;
     color: var(--ink-soft);
   }
 
   .error {
-    margin: 1rem 0 0;
+    margin: 0.5rem 0 0;
     color: var(--stamp);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     max-width: 60ch;
   }
 
@@ -961,9 +964,9 @@
   .error:focus { outline: 2px solid var(--stamp); outline-offset: 4px; }
 
   .retry-button {
-    margin-top: 0.6rem;
-    min-height: 2.75rem;
-    padding: 0 0.9rem;
+    margin-top: 0.35rem;
+    min-height: 2.25rem;
+    padding: 0 0.65rem;
     border: 1px solid var(--stamp);
     border-radius: 2px;
     background: transparent;
@@ -979,8 +982,8 @@
   .retry-button:hover { background: var(--stamp); color: var(--paper); }
 
   .stale-note {
-    margin: 0.9rem 0 0;
-    font-size: 0.82rem;
+    margin: 0.45rem 0 0;
+    font-size: 0.78rem;
     color: var(--warn);
   }
 
@@ -989,11 +992,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-top: 1.2rem;
+    margin-top: 0.7rem;
   }
 
   .status-line {
-    margin: 0.9rem 0 0;
+    margin: 0.45rem 0 0;
     font-family: var(--mono);
     font-size: 0.75rem;
     letter-spacing: 0.03em;
@@ -1020,11 +1023,11 @@
   .loading { color: var(--ink-soft); font-size: 0.85rem; }
 
   footer.limits {
-    margin-top: 3rem;
+    margin-top: 1.6rem;
     border-top: 1px solid var(--rule);
-    padding-top: 0.9rem;
-    font-size: 0.76rem;
-    line-height: 1.55;
+    padding-top: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
     color: var(--ink-soft);
     max-width: 74ch;
   }
@@ -1039,38 +1042,50 @@
     margin-bottom: 0.3rem;
   }
 
-  @media (max-width: 1100px) {
-    .main-head { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
-    .record-summary { text-align: left; }
-  }
-
-  @media (max-width: 900px) {
+  @media (max-width: 1024px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
-    .rail { position: static; min-height: 0; height: auto; overflow: visible; }
+    .rail { position: static; min-height: 0; height: auto; overflow: visible; padding: 0.9rem 1rem 1rem; }
     .rail-lede { max-width: none; }
-    main { padding-top: 1.5rem; }
-    .main-head { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
-    .record-summary { text-align: left; }
-    .record { grid-template-columns: 2.6rem minmax(0, 1fr); }
-    .record-no { font-size: 0.95rem; }
+    main { padding-top: 0.9rem; }
+    .record { grid-template-columns: 2.4rem minmax(0, 1fr); }
+    .record-no { font-size: 0.9rem; }
     .ask-row { flex-direction: column; align-items: stretch; }
     .ask input[type="text"] { flex: 0 0 auto; width: 100%; }
     .ask-button { width: 100%; }
   }
 
   @media (max-width: 640px) {
-    .package-line { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-    .package-head { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+    .package-head { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
     .package-fix { justify-self: start; flex-wrap: wrap; }
-    .package-actions {
-      flex-direction: row;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      align-items: center;
-      margin-top: 0.2rem;
-    }
+    .package-actions { justify-content: flex-start; }
     .ledger-tools input[type="search"],
-    .ledger-tools select { flex: 1 1 100%; width: 100%; }
+    .ledger-tools select { flex: 1 1 100%; width: 100%; max-width: none; }
+  }
+
+  @media (pointer: coarse) {
+    .scan-button,
+    .stop-button,
+    .tool-button,
+    .package-toggle-button,
+    .fix-toggle,
+    .copy-button,
+    .export-button,
+    .ask-button,
+    .retry-button,
+    .file-input::file-selector-button,
+    .ledger-tools input[type="search"],
+    .ledger-tools select,
+    .ask input[type="text"] {
+      min-height: 2.75rem;
+    }
+    textarea,
+    .file-input,
+    .file-input::file-selector-button,
+    .ledger-tools input[type="search"],
+    .ledger-tools select,
+    .ask input[type="text"] {
+      font-size: 1rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

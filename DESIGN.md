@@ -43,15 +43,16 @@ Mono for record numbers, package versions, advisory IDs, stamps and links:
 `ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace`.
 Mono is functional here (identifiers and tabular numbers), not a costume.
 
-Scale: h1 `clamp(1.6rem, 2.6vw, 2.15rem)`; record title 1.05rem/650; body 0.95rem;
+Scale: h1 `clamp(1.35rem, 2vw, 1.7rem)`; record title 0.98rem/650; body 0.9rem;
 reasons 0.75rem; functional micro-labels at 0.75rem minimum; prose measure 68ch.
 
 ## Layout
 
-Two columns: a 23rem dark rail (input, mode, explanation length, scan action) and a fluid
-main column. The rail is sticky on desktop and stacks above the content below 900px. The
-main column opens with a decision summary, then the package ledger, the no-match section, the
-export actions, the follow-up question, and the limits notice.
+Two columns: a 20rem dark rail (input, mode, explanation length, scan action) and a fluid
+main column. The rail is sticky on desktop and stacks above the content at 1024px or less;
+the content uses the full width at 641-1024px. The main column opens with a decision summary,
+then the package ledger, the no-match section, the export actions, the follow-up question,
+and the limits notice.
 
 The ledger has two levels. Packages are numbered 01-n in priority order; advisory records
 restart at 01 inside each package. A toolbar above the ledger filters by package name or
@@ -74,28 +75,31 @@ and actions stack in one column so the name never wraps per character.
   `fixed_version` is the only version authority on the page. The package stamp carries a
   computed scope note: `clears all N` when every advisory has a fix at or below the value,
   otherwise `fixes X of N; Y open`.
-- Fix choice: `Use minimum` / `Use highest` in the package action column, only when the two
+- Fix choice: `Use minimum` / `Use highest` in the package action row, only when the two
   differ. Minimum is the top-ranked advisory's fix; both choices compute cleared coverage
   against every advisory `fixed_version`. The ledger note follows the active sort and the
   selected fix mode. Copy follows the selected value; copy-all uses each package's selection.
-- Toolbar: paper-toned search, severity and sort controls at 44px, one `Expand all` /
-  `Collapse all` toggle, and a live `Showing N of M packages` count.
+- Toolbar: paper-toned search, severity and sort controls at 36px, one `Expand all` /
+  `Collapse all` toggle, and a live `Showing N of M packages` count. Search and selects fill
+  the row below 640px.
 - Model text: a `Model summary` micro-label; deterministic fix and action always precede it.
   Prose that contradicts the advisory fix is withheld with the reason.
-- Scan button: paper fill on the dark rail, mono uppercase, 44px minimum height.
+- Scan button: paper fill on the dark rail, mono uppercase, 36px minimum height.
 - Stop control: outline button under the scan button, visible only while explanations run.
 - Record: hairline bottom border only; no cards, no shadows, no rounded containers.
-- Package row: same hairline rhythm, no container chrome; the disclosure is a 44px
+- Package row: same hairline rhythm, no container chrome; the disclosure is a 36px
   `Show` / `Hide` button with `aria-expanded` and `aria-controls`.
 - Sources row: mono links to OSV, NVD and one named advisory reference.
 - Answer block: 1px left rule, prose, cited IDs as links.
-- Follow-up field: square 1px border, 44px minimum height.
+- Follow-up field: square 1px border, 36px minimum height.
+- Coarse pointers (touch screens) raise controls to 44px and form text to 1rem so targets
+  stay tappable and mobile browsers do not zoom on focus.
 
 ## States
 
-Hover darkens actions; focus-visible draws a 2px outline (paper-tinted on the rail); the
-heading keeps a visible focus ring after a scan; disabled buttons drop to 55% opacity and
-change the label to the running action. A scan runs in two phases: `Matching` renders the
+Hover darkens actions; focus-visible draws a 2px outline (paper-tinted on the rail); keyboard
+scans keep a visible focus ring on the heading, while mouse scans do not; disabled buttons
+drop to 55% opacity and change the label to the running action. A scan runs in two phases: `Matching` renders the
 deterministic packages and records immediately, then `Writing explanations` fills model
 prose; `Stop explanations` aborts the second phase and keeps the matched records. While a
 scan runs, the result list carries `aria-busy` and a stale note names the previous results.
@@ -114,7 +118,8 @@ change cue survives.
 
 ## Accessibility
 
-WCAG 2.1 AA target: visible focus rings, 4.5:1 body and placeholder contrast, 44px controls,
+WCAG 2.1 AA target: visible focus rings, 4.5:1 body and placeholder contrast, 36px desktop
+controls and 44px touch controls (above the 24px WCAG 2.5.8 minimum),
 labels for every input, `aria-live` on the scan status and answer regions, severity printed
 as text, tables avoided in favour of a semantic list structure, and the results heading
 receives programmatic focus after a scan for screen-reader users. The package disclosure is a
