@@ -41,6 +41,15 @@ coverage, summary wording, mixed no-match count, and safe API error text.
 `213 passed`; Playwright checks listed above pass; Lighthouse 100/100/100; detector unchanged
 (one accepted `cream-palette`).
 
+## Pre-PR review (opencode-go/qwen4-max)
+
+Verdict: pass; `213 passed`. Two findings reported, not fixed under the review rule:
+- P2 `api.py:116`: `_client_error` strips cwd but lockfile text uploads parse from a temp
+  directory, so a malformed `poetry.lock`/`uv.lock`/`Pipfile.lock` upload can still include a
+  `/tmp/...` path in the 400 detail. Pre-existing; follow-up.
+- P3: plan file reference was missing when the review ran; the plan was added to the branch
+  before opening the PR.
+
 ## Risks
 
 - Disclosure is now a custom button + hidden list; keyboard and screen reader semantics rely on
