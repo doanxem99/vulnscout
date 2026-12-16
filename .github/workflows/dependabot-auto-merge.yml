@@ -19,7 +19,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Patch bumps are tested here before the merge job gets a write token.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: steps.meta.outputs.update-type == 'version-update:semver-patch'
       - uses: actions/setup-python@v7
         if: steps.meta.outputs.update-type == 'version-update:semver-patch'
