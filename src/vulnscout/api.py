@@ -110,6 +110,15 @@ def _source_for(text: str, filename: str | None) -> LoadedSource:
     return LoadedSource(parse_requirements_text(text, allow_includes=False), "requirements")
 
 
+def _client_error(exc: Exception) -> str:
+    """Keep server paths and CLI-only hints out of API error details."""
+    detail = str(exc)
+    detail = detail.replace(str(Path.cwd().resolve()) + "/", "")
+    return detail.replace(
+        "pin it or scan the installed environment with --installed", "pin it with =="
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     store: OSVStore | None = None,
@@ -184,7 +193,7 @@ def create_app(
                 explain_limit=MAX_EXPLANATIONS,
             )
         except (RequirementParseError, SourceError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise HTTPException(status_code=400, detail=_client_error(exc)) from exc
         finally:
             if client is not llm_client:
                 client.close()
@@ -241,7 +250,7 @@ def create_app(
                 cache=ResponseCache(settings.db_path),
             )
         except (RequirementParseError, SourceError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise HTTPException(status_code=400, detail=_client_error(exc)) from exc
         finally:
             if client is not llm_client:
                 client.close()
@@ -260,7 +269,7 @@ def create_app(
         try:
             source = _source_for(request.requirements_text, request.filename)
         except (RequirementParseError, SourceError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise HTTPException(status_code=400, detail=_client_error(exc)) from exc
         result = ScanResult(source.packages, match_packages(source.packages, store), [], [])
         if request.format == "cyclonedx":
             return JSONResponse(cyclonedx_json(result, __version__))
