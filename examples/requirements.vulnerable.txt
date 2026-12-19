@@ -2,6 +2,6 @@
 # Scan it after `vulnscout sync -r examples/requirements.vulnerable.txt --kev`.
 requests==2.25.0
 pyyaml==5.3.1
-jinja2==2.11.2
+jinja2==3.1.6
 urllib3==1.26.4
 pyspark==2.4.0
