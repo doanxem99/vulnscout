@@ -165,25 +165,44 @@ def _marker_allows(marker: str | None, where: str) -> bool:
         raise SourceError(f"{where}: invalid environment marker {marker!r}") from exc
 
 
-def _load_requirements(path: Path, resolver) -> tuple[list[Package], list[str]]:
-    report = parse_requirements_report(path, allow_unpinned=True)
-    packages = []
+def _requirements_packages(report, where: str, resolver) -> list[Package]:
+    packages: list[Package] = []
     for package in report.packages:
         if package.version:
-            packages.append(package)
+            req = Requirement(package.raw_line)
+            specs = list(req.specifier)
+            if any(spec.operator in (">=", "~=") for spec in specs):
+                packages.append(
+                    _resolve(
+                        package.name,
+                        str(req.specifier),
+                        package.raw_line,
+                        where,
+                        resolver,
+                        package.extras,
+                        package.markers,
+                    )
+                )
+            else:
+                packages.append(package)
             continue
         packages.append(
             _resolve(
                 package.name,
                 "",
                 package.raw_line,
-                str(path),
+                where,
                 resolver,
                 package.extras,
                 package.markers,
             )
         )
-    return _dedupe(packages), report.skipped
+    return _dedupe(packages)
+
+
+def _load_requirements(path: Path, resolver) -> tuple[list[Package], list[str]]:
+    report = parse_requirements_report(path, allow_unpinned=True)
+    return _requirements_packages(report, str(path), resolver), report.skipped
 
 
 def _requirement_constraint(req: Requirement) -> str:
@@ -703,7 +722,7 @@ def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
 
 
 def load_dependencies_text(
-    content: str, filename: str = "requirements.txt"
+    content: str, filename: str = "requirements.txt", resolver=installed_version
 ) -> LoadedSource:
     name = filename.lower()
     if name.startswith("package-lock") and name.endswith(".json"):
@@ -765,7 +784,8 @@ def load_dependencies_text(
             "upload poetry.lock, uv.lock, Pipfile.lock or requirements.txt instead"
         )
     report = parse_requirements_text_report(content, allow_includes=False)
-    return LoadedSource(report.packages, "requirements", None, tuple(report.skipped))
+    packages = _requirements_packages(report, filename, resolver)
+    return LoadedSource(packages, "requirements", None, tuple(report.skipped))
 
 
 def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:
