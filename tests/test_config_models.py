@@ -12,7 +12,7 @@ def test_default_settings_are_local_and_opt_in_false(tmp_path: Path, monkeypatch
     assert s.mode == "local"
     assert s.online_opt_in is False
     assert s.online_api_key is None
-    assert "11434" in s.local_base_url
+    assert s.local_base_url == "http://127.0.0.1:11434/v1"
 
 
 def test_settings_read_env_file_and_env_wins(tmp_path: Path, monkeypatch):

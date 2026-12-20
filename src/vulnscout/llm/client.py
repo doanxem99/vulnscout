@@ -40,6 +40,7 @@ class LLMClient:
         self.settings = settings
         self._client = http_client
         self._owns_client = False
+        self._unreachable_error: str | None = None
         # Go routes and caches prompts per conversation; keep one id per client.
         self.session_id = uuid.uuid4().hex
 
@@ -55,6 +56,7 @@ class LLMClient:
             self._client.close()
         self._client = None
         self._owns_client = False
+        self._unreachable_error = None
 
     @property
     def model(self) -> str:
@@ -89,6 +91,8 @@ class LLMClient:
                     f"Online mode needs an API key for the {provider}: set "
                     "VULNSCOUT_ONLINE_API_KEY, OPENCODE_API_KEY or DEEPSEEK_API_KEY in .env."
                 )
+        if self._unreachable_error:
+            raise LLMError(self._unreachable_error)
 
         body = {
             "model": self.model,
@@ -106,7 +110,9 @@ class LLMClient:
                 f"{self.base_url}/chat/completions", json=body, headers=self._headers()
             )
         except httpx.HTTPError as exc:
-            raise LLMError(f"Cannot reach {self.base_url}: {exc}") from exc
+            message = f"Cannot reach {self.base_url}: {exc}"
+            self._unreachable_error = message
+            raise LLMError(message) from exc
         elapsed_ms = (time.perf_counter() - started) * 1000
         if response.status_code != 200:
             raise LLMError(
