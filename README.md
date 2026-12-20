@@ -105,6 +105,19 @@ unreachable. `--no-llm` skips explanation calls entirely.
 If `cisa.gov` rejects the KEV download (it can return 403 for some networks), the sync
 falls back to CISA's official GitHub mirror and prints the source it used.
 
+### Corporate TLS proxies
+
+httpx checks its bundled certifi roots and honours `SSL_CERT_FILE`. If an office TLS proxy
+re-signs traffic and sync fails with `CERTIFICATE_VERIFY_FAILED`, point `SSL_CERT_FILE` at
+your organization's PEM CA bundle before syncing:
+
+```bash
+export SSL_CERT_FILE=/path/to/company-ca.pem
+vulnscout sync -r requirements.txt --kev
+```
+
+In Windows PowerShell: `$env:SSL_CERT_FILE = "C:\path\to\company-ca.pem"`.
+
 ## Inputs
 
 `-r` accepts any of these; the format is detected from the file name.
