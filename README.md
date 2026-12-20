@@ -54,12 +54,15 @@ matter, why, and what to do first, with a source next to every claim.
 | Model | small open model through Ollama | OpenCode Zen gateway running DeepSeek, or the DeepSeek API directly |
 | Internet | not needed | required |
 | Cost | free | paid per question |
-| Data leaving the machine | none | your question and the matched advisories |
+| Model-call data | none leaves the machine | your question, package names and versions, and matched advisories to the model provider |
+| Sync data | package names and versions to `api.osv.dev`; `--kev` fetches CISA KEV | same |
 
-Matching and ranking stay on your machine in both modes, so your full dependency list is
-never sent. Online mode is off until you turn it on, and the notice names the provider that
-will receive the text (the dashboard reads it from `GET /health`). Both modes speak an
-OpenAI-compatible interface, so switching is configuration.
+`vulnscout sync` sends package names and versions to `api.osv.dev` and, with `--kev`, fetches
+the CISA KEV list. Local model calls send nothing remote; online model calls send the
+question, package names and versions, and matched advisories to the configured provider.
+Online mode is off until you turn it on, and the notice names the provider that will receive
+the text (the dashboard reads it from `GET /health`). Both modes speak an OpenAI-compatible
+interface, so switching is configuration.
 
 The default `.env.example` points online mode at the OpenCode Go gateway
 (`https://opencode.ai/inference/go/v1`, model `deepseek-v4.1-flash`) and sets the list token

@@ -39,9 +39,9 @@ from vulnscout.sources import (
 
 def _online_notice(settings: Settings) -> str:
     return (
-        "Online mode sends the question and the matched advisories to the "
-        f"{online_provider_label(settings)} at {settings.online_base_url}. "
-        "Your full dependency list is never sent."
+        "Online mode sends the question, package names and versions, and matched advisories to "
+        f"the {online_provider_label(settings)} at {settings.online_base_url} for model calls; "
+        "vulnscout sync separately sends package names and versions to api.osv.dev."
     )
 
 

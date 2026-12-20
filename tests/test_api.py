@@ -143,6 +143,27 @@ def test_api_gate_reports_unknown_count(tmp_path: Path):
     assert data["gate"]["unknown"] >= 1
 
 
+def test_online_notice_lists_package_names_and_versions():
+    from vulnscout.api import _online_notice
+    from vulnscout.config import Settings as AppSettings
+
+    notice = _online_notice(AppSettings(mode="online"))
+    assert "package names and versions" in notice
+    assert "only the question and matched advisories" not in notice
+    assert "sync" in notice
+
+
+def test_api_notice_distinguishes_model_calls_from_osv_sync(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    data = TestClient(app).post(
+        "/scan", json={"requirements_text": "requests==2.25.0", "explain": False}
+    ).json()
+    notice = data["notice"]
+    assert "remote model" in notice
+    assert "sync" in notice
+    assert "Nothing leaves it" not in notice
+
+
 def test_api_rejects_invalid_requirements(tmp_path: Path):
     app, _ = _app(tmp_path)
     client = TestClient(app)
