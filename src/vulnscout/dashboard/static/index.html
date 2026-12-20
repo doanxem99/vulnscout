@@ -1072,16 +1072,19 @@
     .export-button,
     .ask-button,
     .retry-button,
+    .file-input,
     .file-input::file-selector-button,
     .ledger-tools input[type="search"],
+    .ledger-tools select,
     select,
+    summary,
     .ask input[type="text"] {
       min-height: 2.75rem;
     }
     textarea,
-    .file-input,
     .file-input::file-selector-button,
     .ledger-tools input[type="search"],
+    .ledger-tools select,
     select,
     .ask input[type="text"] {
       font-size: 1rem;
@@ -1310,7 +1313,6 @@ pyspark==2.4.0</textarea>
   var ledgerCount = $("ledger-count");
   var filterEmpty = $("filter-empty");
   var clearFiltersButton = $("clear-filters");
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var defaultLimits = limitsText.textContent;
   var lastScan = null;
   var scannedRequirements = "";
@@ -2031,13 +2033,11 @@ pyspark==2.4.0</textarea>
     }
     limitsText.textContent = limits;
 
-    if (!reduceMotion) {
-      window.setTimeout(function () {
-        records.querySelectorAll(".is-fresh").forEach(function (node) {
-          node.classList.remove("is-fresh");
-        });
-      }, 1400);
-    }
+    window.setTimeout(function () {
+      records.querySelectorAll(".is-fresh").forEach(function (node) {
+        node.classList.remove("is-fresh");
+      });
+    }, 1400);
 
     staleNote.hidden = true;
     if (focus) heading.focus({ preventScroll: false });

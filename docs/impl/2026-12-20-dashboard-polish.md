@@ -28,8 +28,8 @@ Close the deferred dashboard findings from 0.9.5: clear the reduced-motion KEV h
 ## Tasks
 
 - [x] Write implementation document and branch; install test-only Playwright and Chromium.
-- [ ] Task 1: add Playwright dependency, CI Chromium install, and `tests/test_dashboard_layout.py`; run and observe expected baseline failures for file-input font and reduced-motion cleanup; commit tests.
-- [ ] Task 2: remove reduced-motion `is-fresh` gate, fix coarse file-input font selector, add coarse `summary` target, update `DESIGN.md`; run layout tests green; commit.
+- [x] Task 1: added `playwright==1.66.1`, CI Chromium install, and `tests/test_dashboard_layout.py`; baseline failed on coarse select 36px, reduced-motion `.is-fresh` persistence, and missing glossary; committed `a25dd9d`. During red run, fixed the test fixture to seed KEV and corrected toggle-all to one click.
+- [x] Task 2: removed reduced-motion `is-fresh` gate, kept `.file-input` text at 12px while adding `.file-input` and `.ledger-tools select` to coarse 44px overrides (generic `select` lost to `.ledger-tools select` specificity), added coarse `summary` target, updated `DESIGN.md`; layout tests minus glossary pass 3/3; commit follows.
 - [ ] Task 3: add glossary markup/styles; add behavior test (Playwright, not static source grep - replaces the plan's static test in `test_dashboard_a11y.py` because the test rules forbid source-text assertions); update `DESIGN.md`; run tests green; commit.
 - [ ] Task 4: copy social preview asset, bump version 0.9.6, run full pytest + wheel build, update this document; commit.
 
