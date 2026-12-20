@@ -41,7 +41,7 @@ on:
 
 jobs:
   vulnscout:
-    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.9.5
+    uses: doanxem99/vulnscout/.github/workflows/vulnscout-reusable.yml@v0.9.6
     with:
       requirements-path: requirements.txt
       fail-on: high
@@ -56,7 +56,7 @@ Inputs:
 | --- | --- | --- |
 | `requirements-path` | `requirements.txt` | Any supported input: requirements, pyproject.toml, poetry.lock, uv.lock, Pipfile.lock, package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, Cargo.lock, Gemfile.lock or composer.lock |
 | `fail-on` | `high` | Gate level passed to `scan --fail-on` |
-| `vulnscout-source` | `vulnscout==0.9.5` | How the workflow installs VulnScout; pin the version you trust |
+| `vulnscout-source` | `vulnscout==0.9.6` | How the workflow installs VulnScout; pin the version you trust |
 
 The workflow checks out the caller's repository, installs VulnScout, syncs OSV and the KEV
 list, scans, uploads `vulnscout-sbom.cdx.json`, `vulnscout-sbom.spdx` and
