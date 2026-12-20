@@ -107,6 +107,60 @@ def test_sync_chunks_queries_at_1000(tmp_path: Path):
     assert store.unsynced_packages(packages) == []
 
 
+def test_sync_reuses_unchanged_stub_and_fetches_modified(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    state = {"modified": "2026-01-01T00:00:00Z", "gets": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            body = json.loads(request.content)
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "vulns": [
+                                {"id": "AUDIT-CACHE-1", "modified": state["modified"]}
+                            ]
+                        }
+                        for _ in body["queries"]
+                    ]
+                },
+            )
+        state["gets"] += 1
+        return httpx.Response(
+            200,
+            json={
+                "id": "AUDIT-CACHE-1",
+                "modified": state["modified"],
+                "summary": "Cached advisory",
+                "affected": [
+                    {
+                        "package": {"ecosystem": "PyPI", "name": "demo"},
+                        "ranges": [
+                            {
+                                "type": "ECOSYSTEM",
+                                "events": [{"introduced": "0"}, {"fixed": "2.0.0"}],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    packages = [Package("demo", "1.0.0", "demo==1.0.0")]
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages(packages, client=client)
+        assert state["gets"] == 1
+        store.sync_packages(packages, client=client)
+        assert state["gets"] == 1
+        state["modified"] = "2026-02-01T00:00:00Z"
+        store.sync_packages(packages, client=client)
+        assert state["gets"] == 2
+
+
 def test_sync_sends_each_package_ecosystem(tmp_path: Path):
     import httpx
 
