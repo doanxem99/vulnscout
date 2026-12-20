@@ -1,0 +1,48 @@
+# Implementation: dashboard polish and responsive regression tests
+
+Plan: `docs/plans/2026-12-20-dashboard-polish.md`. Version 0.9.6.
+
+## Goal
+
+Close the deferred dashboard findings from 0.9.5: clear the reduced-motion KEV highlight after 1.4s, keep the coarse-pointer file-input filename compact, add a native glossary, and lock responsive/touch/reduced-motion behavior with Playwright tests in CI.
+
+## Files
+
+- `src/vulnscout/dashboard/static/index.html`: remove the reduced-motion gate around the `is-fresh` cleanup; keep `.file-input` out of the coarse 16px font list; make `summary` a coarse 44px target; add footer glossary markup and styles.
+- `tests/test_dashboard_layout.py`: real-app Playwright tests for width sweep/live resize, coarse targets and fonts, reduced-motion KEV cleanup, and glossary disclosure behavior.
+- `requirements.txt`: pin test-only `playwright==1.66.1`.
+- `.github/workflows/ci.yml`: install Playwright Chromium before pytest.
+- `DESIGN.md`: update Motion, Components, and Accessibility claims.
+- `docs/images/social-preview.png`: 1280x640 GitHub social preview upload asset generated from the compact dashboard.
+- `pyproject.toml`, `src/vulnscout/__init__.py`: version 0.9.6.
+
+## Interfaces
+
+- `dashboard_url` pytest fixture: starts the real FastAPI app with a temporary seeded `OSVStore` on an ephemeral localhost port, yields its URL, and stops uvicorn on teardown.
+- `browser` pytest fixture: launches headless Playwright Chromium.
+- `test_dashboard_width_sweep_and_live_resize`: asserts no horizontal overflow, no action/header/record overlap, actions precede records, and stacking at 1024px and below across widths 320-1920; expands all packages and live-resizes.
+- `test_dashboard_coarse_pointer_targets_and_file_input`: asserts 44px heights for interactive controls, 16px form text, and 12px `#dependency-file` filename text on a touch context.
+- `test_reduced_motion_clears_kev_highlight`: asserts reduced-motion stamp has no animation and `.record.is-fresh` clears after 1.6s.
+- `test_glossary_explains_security_terms`: asserts the native glossary starts closed, opens with Enter on its summary, and exposes six plain-language terms.
+
+## Tasks
+
+- [x] Write implementation document and branch; install test-only Playwright and Chromium.
+- [ ] Task 1: add Playwright dependency, CI Chromium install, and `tests/test_dashboard_layout.py`; run and observe expected baseline failures for file-input font and reduced-motion cleanup; commit tests.
+- [ ] Task 2: remove reduced-motion `is-fresh` gate, fix coarse file-input font selector, add coarse `summary` target, update `DESIGN.md`; run layout tests green; commit.
+- [ ] Task 3: add glossary markup/styles; add behavior test (Playwright, not static source grep - replaces the plan's static test in `test_dashboard_a11y.py` because the test rules forbid source-text assertions); update `DESIGN.md`; run tests green; commit.
+- [ ] Task 4: copy social preview asset, bump version 0.9.6, run full pytest + wheel build, update this document; commit.
+
+## Verification
+
+- `python -m pytest tests/test_dashboard_layout.py -q` (red baseline, then green after fixes).
+- `python -m pytest -q` (all tests; expected 219 passed: 215 existing + 4 layout/glossary tests).
+- `python -m build --wheel`.
+- Design detector on `index.html` (expected only accepted `cream-palette`).
+
+## Accepted risks / shortcuts
+
+- Playwright is a test-only dependency in `requirements.txt`; CI downloads Chromium each run. If CI duration becomes an issue, cache `~/.cache/ms-playwright` in a follow-up.
+- Playwright uses the real app but a static fake LLM client; it does not exercise Ollama/network explanations.
+- No screen-reader listening pass; accessibility is covered by axe-core, keyboard Playwright flow, and touch checks.
+- The social preview cannot be uploaded by GitHub API; the asset ships for manual Settings > Social preview upload.
