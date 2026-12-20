@@ -58,6 +58,35 @@ def test_load_dependencies_text_requirements_reports_skipped_notes():
     assert any("-e ." in item for item in loaded.skipped)
 
 
+def test_requirements_ranges_resolve_from_environment_like_pyproject(tmp_path: Path):
+    from vulnscout.sources import load_dependencies_text
+
+    resolver = fake({"django": "4.2", "requests": "2.25.0"})
+    path = tmp_path / "requirements.txt"
+    path.write_text(
+        "django>=3.2\nrequests~=2.25.0\ndjango==3.2\n", encoding="utf-8"
+    )
+    loaded = load_dependencies(path, resolver=resolver)
+    by_name = {}
+    for package in loaded.packages:
+        by_name.setdefault(package.name, []).append(
+            (package.version, package.resolved_from)
+        )
+    assert by_name["django"] == [("4.2", INSTALLED_ENV), ("3.2", None)]
+    assert by_name["requests"] == [("2.25.0", INSTALLED_ENV)]
+
+    from_text = load_dependencies_text("django>=3.2\n", resolver=resolver)
+    assert (from_text.packages[0].version, from_text.packages[0].resolved_from) == (
+        "4.2",
+        INSTALLED_ENV,
+    )
+    exact_text = load_dependencies_text("django==3.2\n", resolver=fake({}))
+    assert exact_text.packages[0].version == "3.2"
+    assert exact_text.packages[0].resolved_from is None
+    with pytest.raises(SourceError, match="not pinned"):
+        load_dependencies_text("django>=3.2\n", resolver=fake({}))
+
+
 def test_load_dependencies_text_rejects_bad_npm_json():
     from vulnscout.sources import SourceError, load_dependencies_text
 
@@ -287,11 +316,11 @@ def test_requirements_file_resolves_unpinned_from_environment():
     )
     assert loaded.kind == "requirements"
     by_name = {p.name: p for p in loaded.packages}
-    # A bare name resolves from the environment; ">=1.26" keeps its lower bound.
+    # Bare names and ranges resolve from the installed environment.
     assert by_name["requests"].version == "2.25.0"
     assert by_name["requests"].resolved_from == INSTALLED_ENV
-    assert by_name["urllib3"].version == "1.26"
-    assert by_name["urllib3"].resolved_from is None
+    assert by_name["urllib3"].version == "1.26.4"
+    assert by_name["urllib3"].resolved_from == INSTALLED_ENV
 
 
 def test_missing_file_is_a_source_error(tmp_path: Path):
