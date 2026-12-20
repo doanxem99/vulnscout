@@ -53,6 +53,17 @@ def test_init_db_migrates_legacy_package_index(tmp_path: Path):
     assert rows == [("PyPI", "flask", "PYSEC-2023-62")]
 
 
+def test_sync_coverage_tracks_exact_versions(tmp_path: Path):
+    store = _store(tmp_path)
+    store.upsert_advisories_from_osv_batch(
+        [Package("demo", "1.0.0", "demo==1.0.0")], {"results": [{"vulns": []}]}
+    )
+    assert store.unsynced_packages([Package("demo", "1.0.0", "demo==1.0.0")]) == []
+    assert store.unsynced_packages([Package("demo", "2.0.0", "demo==2.0.0")]) == [
+        Package("demo", "2.0.0", "demo==2.0.0")
+    ]
+
+
 def test_store_indexes_npm_and_go_separately(tmp_path: Path):
     store = _store(tmp_path)
     data = json.loads((FIXTURES / "sources" / "osv_npm_go.json").read_text(encoding="utf-8"))

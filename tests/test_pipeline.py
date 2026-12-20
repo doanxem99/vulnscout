@@ -6,7 +6,7 @@ from vulnscout.config import Settings
 from vulnscout.llm.client import LLMClient, LLMResponse
 from vulnscout.models import Package
 from vulnscout.osv_store import OSVStore
-from vulnscout.pipeline import ask_text, scan_text
+from vulnscout.pipeline import ask_text, scan_packages, scan_text
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PACKAGES = [
@@ -61,6 +61,29 @@ def test_scan_packages_respects_explain_limit(tmp_path: Path):
     assert len(result.findings) > 1
     assert len(result.explanations) == 1
     assert client.calls == 1
+
+
+def test_scan_reports_unsynced_packages_and_excludes_no_match(tmp_path: Path):
+    empty = OSVStore(tmp_path / "empty.db")
+    empty.init_db()
+    result = scan_packages(
+        [Package("django", "1.11.0", "django==1.11.0")], empty, explain=False
+    )
+    assert result.not_checked == ["django 1.11.0 (not synced)"]
+    assert result.no_match == []
+
+    seeded = _store(tmp_path)
+    result = scan_packages(
+        [
+            Package("requests", "2.25.0", "requests==2.25.0"),
+            Package("flask", "3.0.0", "flask==3.0.0"),
+        ],
+        seeded,
+        explain=False,
+    )
+    assert result.findings
+    assert result.not_checked == ["flask 3.0.0 (not synced)"]
+    assert result.no_match == []
 
 
 def test_ask_text_returns_a_cited_answer(tmp_path: Path):

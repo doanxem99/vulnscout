@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -60,6 +60,7 @@ class ScanResult:
     findings: list[Finding]
     explanations: list[Explanation]
     no_match: list[str]
+    not_checked: list[str] = field(default_factory=list)
 
 
 def scan_text(
@@ -105,6 +106,11 @@ def scan_packages(
         ]
     if cache is not None:
         cache.flush()
+    unsynced = store.unsynced_packages(packages)
+    unsynced_ids = {id(package) for package in unsynced}
+    not_checked = list(
+        dict.fromkeys(f"{package.name} {package.version} (not synced)" for package in unsynced)
+    )
     packages_with_findings = {
         (finding.package.ecosystem, finding.package.name) for finding in findings
     }
@@ -112,10 +118,11 @@ def scan_packages(
         {
             package.name
             for package in packages
-            if (package.ecosystem, package.name) not in packages_with_findings
+            if id(package) not in unsynced_ids
+            and (package.ecosystem, package.name) not in packages_with_findings
         }
     )
-    return ScanResult(packages, findings, explanations, no_match)
+    return ScanResult(packages, findings, explanations, no_match, not_checked)
 
 
 def ask_text(
