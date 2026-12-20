@@ -592,15 +592,6 @@ class OSVStore:
             row = conn.execute("SELECT MAX(updated_at) FROM advisories").fetchone()
         return row[0] if row else None
 
-    def is_in_kev(self, advisory: Advisory) -> bool:
-        cves = (advisory.id, *advisory.aliases)
-        placeholders = ",".join("?" for _ in cves)
-        with self._connect() as conn:
-            row = conn.execute(
-                f"SELECT 1 FROM kev WHERE cve_id IN ({placeholders}) LIMIT 1", cves
-            ).fetchone()
-        return row is not None
-
     def kev_ids(self) -> set[str]:
         with self._connect() as conn:
             return {row[0] for row in conn.execute("SELECT cve_id FROM kev")}
@@ -611,9 +602,6 @@ class OSVStore:
                 "SELECT response_json FROM cache WHERE cache_key = ?", (key,)
             ).fetchone()
         return json.loads(row[0]) if row else None
-
-    def cache_set(self, key: str, value: dict) -> None:
-        self.cache_set_many([(key, value)])
 
     def cache_set_many(self, entries: list[tuple[str, dict]]) -> None:
         if not entries:

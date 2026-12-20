@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Callable
 
 from vulnscout.cache import ResponseCache
 from vulnscout.llm.client import LLMClient
@@ -13,7 +11,6 @@ from vulnscout.llm.qa import answer_question
 from vulnscout.matching import match_packages
 from vulnscout.models import Advisory, Answer, Explanation, Finding, Package
 from vulnscout.osv_store import OSVStore
-from vulnscout.parsing import parse_requirements_text
 from vulnscout.ranking import rank_findings
 
 LIMITS_NOTICE = (
@@ -64,28 +61,6 @@ class ScanResult:
     not_checked: list[str] = field(default_factory=list)
 
 
-def scan_text(
-    requirements_text: str,
-    store: OSVStore,
-    client: LLMClient | None = None,
-    cache: ResponseCache | None = None,
-    compression_level: int = 0,
-    explain: bool = True,
-    base_dir: Path | None = None,
-    allow_includes: bool = True,
-    explain_limit: int | None = None,
-) -> ScanResult:
-    return scan_packages(
-        parse_requirements_text(requirements_text, base_dir, allow_includes),
-        store,
-        client=client,
-        cache=cache,
-        compression_level=compression_level,
-        explain=explain,
-        explain_limit=explain_limit,
-    )
-
-
 def scan_packages(
     packages: list[Package],
     store: OSVStore,
@@ -124,24 +99,6 @@ def scan_packages(
         }
     )
     return ScanResult(packages, findings, explanations, no_match, not_checked)
-
-
-def ask_text(
-    question: str,
-    requirements_text: str,
-    store: OSVStore,
-    client: LLMClient,
-    cache: ResponseCache | None = None,
-    base_dir: Path | None = None,
-    allow_includes: bool = True,
-) -> Answer:
-    return ask_packages(
-        question,
-        parse_requirements_text(requirements_text, base_dir, allow_includes),
-        store,
-        client,
-        cache=cache,
-    )
 
 
 def ask_packages(

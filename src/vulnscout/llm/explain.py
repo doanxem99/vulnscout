@@ -203,21 +203,3 @@ def explain_finding(
         cache.set(key, asdict(explanation))
     return explanation
 
-
-def explain_findings(
-    findings: list[Finding],
-    client: LLMClient,
-    cache: ResponseCache | None = None,
-    compression_level: int = 0,
-    defend_injection: bool = True,
-) -> list[Explanation]:
-    return [
-        explain_finding(
-            finding,
-            client,
-            cache=cache,
-            compression_level=compression_level,
-            defend_injection=defend_injection,
-        )
-        for finding in findings
-    ]

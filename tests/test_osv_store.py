@@ -248,10 +248,6 @@ def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):
     assert yaml.fixed_version == "5.4"
     assert yaml.affected_ranges[0].introduced == "0"
     assert "CVE-2020-14343" in yaml.aliases
-    assert store.is_in_kev(yaml) is False
-
-    spark = next(a for a in store.get_advisories_for_package("pyspark") if a.id == "GHSA-4x9r-j582-cgr8")
-    assert store.is_in_kev(spark) is True
 
 
 def test_kev_ids_and_cache_batch(tmp_path: Path):
@@ -273,8 +269,6 @@ def test_kev_ids_and_cache_batch(tmp_path: Path):
 
     store.cache_set_many([("k1", {"v": 1}), ("k2", {"v": 2})])
     assert store.cache_get("k1") == {"v": 1}
-    store.cache_set("k3", {"v": 3})
-    assert store.cache_get("k3") == {"v": 3}
 
 
 def test_response_cache_flushes_buffered_entries(tmp_path: Path):
