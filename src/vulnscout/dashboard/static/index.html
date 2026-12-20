@@ -535,6 +535,7 @@
     text-transform: uppercase;
     color: var(--rail-soft);
     cursor: pointer;
+    padding: 0.2rem 0;
   }
 
   .advanced[open] > summary { color: var(--rail-ink); }
@@ -1042,6 +1043,42 @@
     margin-bottom: 0.3rem;
   }
 
+  .glossary {
+    margin-top: 0.45rem;
+  }
+
+  .glossary > summary {
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    padding: 0.25rem 0;
+  }
+
+  .glossary > summary:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 3px;
+  }
+
+  .glossary dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.2rem 0.6rem;
+    margin: 0.35rem 0 0;
+  }
+
+  .glossary dt {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--ink);
+  }
+
+  .glossary dd {
+    margin: 0;
+  }
+
   @media (max-width: 1024px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
     .rail { position: static; min-height: 0; height: auto; overflow: visible; padding: 0.9rem 1rem 1rem; }
@@ -1060,6 +1097,8 @@
     .package-actions { justify-content: flex-start; }
     .ledger-tools input[type="search"],
     .ledger-tools select { flex: 1 1 100%; width: 100%; max-width: none; }
+    .glossary dl { grid-template-columns: minmax(0, 1fr); }
+    .glossary dd { margin-bottom: 0.25rem; }
   }
 
   @media (pointer: coarse) {
@@ -1072,16 +1111,19 @@
     .export-button,
     .ask-button,
     .retry-button,
+    .file-input,
     .file-input::file-selector-button,
     .ledger-tools input[type="search"],
+    .ledger-tools select,
     select,
+    summary,
     .ask input[type="text"] {
       min-height: 2.75rem;
     }
     textarea,
-    .file-input,
     .file-input::file-selector-button,
     .ledger-tools input[type="search"],
+    .ledger-tools select,
     select,
     .ask input[type="text"] {
       font-size: 1rem;
@@ -1258,6 +1300,23 @@ pyspark==2.4.0</textarea>
       <strong>Limits</strong>
       <span id="limits-text">Version 1 covers Python, npm/yarn/pnpm, Go, Rust, Ruby and PHP. No match means no published vulnerability as of the last data update, not that the software is safe. VulnScout supports a security review and does not replace one.</span>
       <span class="data-date" id="data-date"></span>
+      <details class="glossary">
+        <summary>Glossary</summary>
+        <dl>
+          <dt>Known exploited (KEV)</dt>
+          <dd>CISA's catalog of vulnerabilities confirmed exploited in the wild. These findings rank first.</dd>
+          <dt>CVSS</dt>
+          <dd>Common Vulnerability Scoring System base score from 0 to 10; higher is more severe. Without a score, the advisory severity label is used.</dd>
+          <dt>Advisory</dt>
+          <dd>One published vulnerability record for a package version. A package can have several advisories.</dd>
+          <dt>Build gate</dt>
+          <dd>Optional failure threshold set with Fail the build on or <code>--fail-on</code>. Exit code 1 means a finding met the threshold.</dd>
+          <dt>Minimum and highest fix</dt>
+          <dd>Minimum is the top-ranked advisory's fix; highest is the highest published fix for the package. The scope note counts advisories cleared at or below the selected value.</dd>
+          <dt>Withheld model summary</dt>
+          <dd>Model prose omitted because it cited an unmatched advisory or conflicted with the published fix. The deterministic fix stays.</dd>
+        </dl>
+      </details>
     </footer>
   </main>
 </div>
@@ -1310,7 +1369,6 @@ pyspark==2.4.0</textarea>
   var ledgerCount = $("ledger-count");
   var filterEmpty = $("filter-empty");
   var clearFiltersButton = $("clear-filters");
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var defaultLimits = limitsText.textContent;
   var lastScan = null;
   var scannedRequirements = "";
@@ -2031,13 +2089,11 @@ pyspark==2.4.0</textarea>
     }
     limitsText.textContent = limits;
 
-    if (!reduceMotion) {
-      window.setTimeout(function () {
-        records.querySelectorAll(".is-fresh").forEach(function (node) {
-          node.classList.remove("is-fresh");
-        });
-      }, 1400);
-    }
+    window.setTimeout(function () {
+      records.querySelectorAll(".is-fresh").forEach(function (node) {
+        node.classList.remove("is-fresh");
+      });
+    }, 1400);
 
     staleNote.hidden = true;
     if (focus) heading.focus({ preventScroll: false });

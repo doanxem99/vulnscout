@@ -92,8 +92,11 @@ and actions stack in one column so the name never wraps per character.
 - Sources row: mono links to OSV, NVD and one named advisory reference.
 - Answer block: 1px left rule, prose, cited IDs as links.
 - Follow-up field: square 1px border, 36px minimum height.
-- Coarse pointers (touch screens) raise controls to 44px and form text to 1rem so targets
-  stay tappable and mobile browsers do not zoom on focus.
+- Glossary: native `<details>` in the limits footer; six plain-language terms for KEV, CVSS,
+  advisory, build gate, fix choice and withheld summaries; single-column below 640px.
+- Coarse pointers (touch screens) raise controls, summaries and form fields to 44px and form
+  text to 1rem so targets stay tappable and mobile browsers do not zoom on focus. The file
+  input's filename text stays 0.75rem; its selector button keeps 1rem.
 
 ## States
 
@@ -112,9 +115,9 @@ and that this is not proof of safety. The limits footer prints the last data upd
 ## Motion
 
 One authored moment: records settle in with a 160ms lift from an already-visible state, and
-a known-exploited stamp holds a vermilion fill until the next scan.
-`prefers-reduced-motion: reduce` removes the entrance motion but keeps the stamp fill, so the
-change cue survives.
+a known-exploited stamp holds its vermilion fill for 1400ms, then clears.
+`prefers-reduced-motion: reduce` removes the entrance animation; the stamp still holds its
+fill for 1400ms and clears, so no highlight persists.
 
 ## Accessibility
 

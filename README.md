@@ -262,6 +262,8 @@ patch bumps only. Minor and major bumps wait for a human.
 ## Development
 
 ```bash
+pip install -r requirements.txt
+python -m playwright install chromium   # browser tests, once per machine
 python -m pytest -q
 ```
 
