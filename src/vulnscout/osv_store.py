@@ -25,6 +25,7 @@ KEV_FALLBACK_URL = (
     "known_exploited_vulnerabilities.json"
 )
 MAX_QUERY_PAGES = 100
+SYNC_BATCH_LIMIT = 1000
 
 _AV = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}
 _AC = {"L": 0.77, "H": 0.44}
@@ -271,15 +272,6 @@ class OSVStore:
     ) -> int:
         if not packages:
             return 0
-        body = {
-            "queries": [
-                {
-                    "package": {"name": p.name, "ecosystem": p.ecosystem},
-                    "version": p.version,
-                }
-                for p in packages
-            ]
-        }
         owned = client is None
         client = client or httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT})
         try:
@@ -289,10 +281,24 @@ class OSVStore:
                 )
                 for p in packages
             }
-            response = client.post(OSV_BATCH_URL, json=body)
-            response.raise_for_status()
-            data = response.json()
-            results = self._fetch_remaining_pages(client, body["queries"], data["results"])
+            results: list[dict] = []
+            for start in range(0, len(packages), SYNC_BATCH_LIMIT):
+                chunk = packages[start : start + SYNC_BATCH_LIMIT]
+                body = {
+                    "queries": [
+                        {
+                            "package": {"name": p.name, "ecosystem": p.ecosystem},
+                            "version": p.version,
+                        }
+                        for p in chunk
+                    ]
+                }
+                response = client.post(OSV_BATCH_URL, json=body)
+                response.raise_for_status()
+                data = response.json()
+                results.extend(
+                    self._fetch_remaining_pages(client, body["queries"], data["results"])
+                )
             stored = self._store_full_records(client, packages, results)
             self._reconcile_stale(client, packages, results, existing)
             return stored
