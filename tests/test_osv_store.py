@@ -86,6 +86,27 @@ def test_store_indexes_npm_and_go_separately(tmp_path: Path):
     assert store.get_advisories_for_package("golang.org/x/text", "PyPI") == []
 
 
+def test_sync_chunks_queries_at_1000(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    batches = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        batches.append(len(body["queries"]))
+        return httpx.Response(200, json={"results": [{} for _ in body["queries"]]})
+
+    packages = [
+        Package(f"pkg-{index}", "1.0.0", f"pkg-{index}==1.0.0")
+        for index in range(1001)
+    ]
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        store.sync_packages(packages, client=client)
+    assert batches == [1000, 1]
+    assert store.unsynced_packages(packages) == []
+
+
 def test_sync_sends_each_package_ecosystem(tmp_path: Path):
     import httpx
 
