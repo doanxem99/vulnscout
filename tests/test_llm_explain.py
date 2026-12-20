@@ -216,6 +216,23 @@ def test_client_sends_session_and_user_agent_headers():
     assert captured["ua"].startswith("VulnScout/")
 
 
+def test_client_stops_retrying_after_connection_failure():
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx.ConnectError("refused")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http:
+        client = LLMClient(Settings(**BASE), http_client=http)
+        with pytest.raises(Exception, match="Cannot reach"):
+            client.chat_json("sys", "usr")
+        with pytest.raises(Exception, match="Cannot reach"):
+            client.chat_json("sys", "usr")
+    assert calls == 1
+
+
 def test_compression_levels_shrink_prompt():
     finding = sample_finding()
     prompts = [format_finding_prompt(finding, level) for level in (0, 1, 2)]

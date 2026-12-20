@@ -19,7 +19,7 @@ DEFAULT_KEV_URL = (
 class Settings:
     mode: str = "local"
     db_path: Path = Path("./data/vulnscout.db")
-    local_base_url: str = "http://localhost:11434/v1"
+    local_base_url: str = "http://127.0.0.1:11434/v1"
     local_model: str = "qwen2.5:1.5b-instruct"
     online_base_url: str = "https://api.deepseek.com/v1"
     online_model: str = "deepseek-chat"
@@ -101,7 +101,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
     return Settings(
         mode=mode,
         db_path=Path(db),
-        local_base_url=raw("VULNSCOUT_LOCAL_BASE_URL") or "http://localhost:11434/v1",
+        local_base_url=raw("VULNSCOUT_LOCAL_BASE_URL") or "http://127.0.0.1:11434/v1",
         local_model=raw("VULNSCOUT_LOCAL_MODEL") or "qwen2.5:1.5b-instruct",
         online_base_url=raw("VULNSCOUT_ONLINE_BASE_URL") or "https://api.deepseek.com/v1",
         online_model=raw("VULNSCOUT_ONLINE_MODEL") or "deepseek-chat",
