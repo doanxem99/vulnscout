@@ -258,8 +258,6 @@ def test_dedupe_keeps_two_vulnerable_copies_of_one_package(tmp_path: Path):
 def test_dedupe_keeps_same_cve_across_different_packages(tmp_path: Path):
     store = OSVStore(tmp_path / "db3.sqlite")
     store.init_db()
-    from vulnscout.models import Advisory, AffectedRange
-    from vulnscout.osv_store import advisory_from_osv
 
     raw = {
         "id": "GHSA-shared-0001",

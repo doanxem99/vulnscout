@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from vulnscout.api import create_app
-from vulnscout.config import Settings, load_settings
+from vulnscout.config import Settings
 from vulnscout.llm.client import LLMClient, LLMResponse
 from vulnscout.models import Package
 from vulnscout.osv_store import OSVStore

@@ -19,6 +19,7 @@ pydantic_core==2.50.5
 Pygments==2.21.0
 pytest==9.2.0
 python-dotenv==1.2.4
+ruff==0.17.8
 setuptools==84.2.1
 starlette==1.10.0
 typing-inspection==0.4.5

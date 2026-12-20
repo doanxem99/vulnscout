@@ -251,7 +251,6 @@ def test_store_ingests_osv_batch_and_kev_offline(tmp_path: Path):
 
 
 def test_kev_ids_and_cache_batch(tmp_path: Path):
-    from vulnscout.cache import ResponseCache
     from vulnscout.models import normalize_name
 
     store = _store(tmp_path)

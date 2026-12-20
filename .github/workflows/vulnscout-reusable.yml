@@ -35,6 +35,13 @@ jobs:
           cache: pip
       - name: Install VulnScout
         run: pip install "$VULNSCOUT_SOURCE"
+      - name: Cache VulnScout database
+        uses: actions/cache@v4
+        with:
+          path: data/vulnscout.db*
+          key: vulnscout-db-${{ runner.os }}-${{ hashFiles(inputs.requirements-path) }}
+          restore-keys: |
+            vulnscout-db-${{ runner.os }}-
       - name: Sync OSV advisories and CISA KEV
         run: vulnscout sync -r "$REQUIREMENTS_PATH" --kev
       - name: Scan
@@ -44,6 +51,7 @@ jobs:
           set +e
           vulnscout scan \
             -r "$REQUIREMENTS_PATH" \
+            --no-llm \
             --fail-on "$FAIL_ON" \
             --sbom vulnscout-sbom.cdx.json \
             --spdx vulnscout-sbom.spdx \

@@ -41,6 +41,8 @@ def test_reusable_workflow_and_ci_docs_exist():
         "gh pr comment",
         "REQUIREMENTS_PATH",
         "continue-on-error: true",
+        "actions/cache",
+        "--no-llm",
     ):
         assert token in workflow
     assert "vulnscout-sbom.cdx.json" in docs
@@ -93,9 +95,10 @@ def test_ci_workflow_runs_the_offline_suite():
     lock = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "actions/setup-python" in workflow
     assert "python -m pytest -q" in workflow
-    assert 'python-version: "3.12"' in workflow
+    assert 'python-version: ["3.12", "3.13", "3.14"]' in workflow
+    assert "python -m ruff check src tests" in workflow
     assert "requirements.txt" in workflow
-    assert "pytest==" in lock and "fastapi==" in lock
+    assert "pytest==" in lock and "fastapi==" in lock and "ruff==" in lock
 
 
 def test_hand_labelled_matching_cases_are_present():
