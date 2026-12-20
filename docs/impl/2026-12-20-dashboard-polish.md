@@ -31,7 +31,15 @@ Close the deferred dashboard findings from 0.9.5: clear the reduced-motion KEV h
 - [x] Task 1: added `playwright==1.66.1`, CI Chromium install, and `tests/test_dashboard_layout.py`; baseline failed on coarse select 36px, reduced-motion `.is-fresh` persistence, and missing glossary; committed `a25dd9d`. During red run, fixed the test fixture to seed KEV and corrected toggle-all to one click.
 - [x] Task 2: removed reduced-motion `is-fresh` gate, kept `.file-input` text at 12px while adding `.file-input` and `.ledger-tools select` to coarse 44px overrides (generic `select` lost to `.ledger-tools select` specificity), added coarse `summary` target, updated `DESIGN.md`; layout tests minus glossary pass 3/3; commit follows.
 - [x] Task 3: added native footer `<details class="glossary">` with six terms and responsive styles; behavior test in `tests/test_dashboard_layout.py` opens it with Enter and checks all terms (replaced the plan's static source-text grep test in `test_dashboard_a11y.py` per the test rules); updated `DESIGN.md`; all 4 layout/glossary tests pass; commit follows.
-- [ ] Task 4: copy social preview asset, bump version 0.9.6, run full pytest + wheel build, update this document; commit.
+- [x] Task 4: copied 1280x640 social preview to `docs/images/social-preview.png`, bumped version to 0.9.6, added desktop 24px pointer target test for `Advanced` and `Glossary` summaries then padded both summaries to pass; full suite `219 passed`; wheel `dist/vulnscout-0.9.6-py3-none-any.whl` built; detector reports only accepted `cream-palette`; commit follows.
+
+## Final verification
+
+- `tests/test_dashboard_layout.py`: 4 passed (width sweep/live resize, coarse targets/fonts, reduced-motion KEV clear, glossary keyboard disclosure).
+- `pytest -q`: 219 passed, 1 existing Starlette deprecation warning.
+- `python -m build --wheel`: built `vulnscout-0.9.6-py3-none-any.whl`.
+- `impeccable detect`: only accepted `cream-palette` warning; `docs/images/social-preview.png` is 1280x640 PNG.
+- Manual browser check: glossary opens desktop/mobile with zero horizontal overflow; touch summary height 44px; desktop summaries raised from 17-18px to >=24px per WCAG 2.5.8 target size.
 
 ## Verification
 

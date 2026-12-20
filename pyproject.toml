@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vulnscout"
-version = "0.9.5"
+version = "0.9.6"
 description = "Turns a dependency vulnerability scan into a ranked, source-cited action list."
 readme = "README.md"
 license = "Apache-2.0"

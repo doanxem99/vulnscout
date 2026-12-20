@@ -124,6 +124,10 @@ def test_dashboard_width_sweep_and_live_resize(dashboard_url, browser):
         assert result["actionsBeforeRecords"], f"actions after records at {width}px"
         assert result["composition"], f"rail/main composition wrong at {width}px"
 
+    for summary in (".advanced > summary", ".glossary > summary"):
+        box = page.locator(summary).bounding_box()
+        assert box is not None and box["height"] >= 24, f"{summary} target is under 24px"
+
     page.click("#toggle-all")  # Expand every package before live resizing
     page.wait_for_timeout(50)
     for width in (1920, 768, 320, 1280, 640):
