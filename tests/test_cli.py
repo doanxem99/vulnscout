@@ -170,6 +170,17 @@ def test_cli_scan_json_reports_unsynced_not_no_match(tmp_path: Path, capsys):
     assert payload["not_checked"] == ["flask 3.0.0 (not synced)"]
 
 
+def test_cli_gate_reports_unknown_severity(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    code = main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "high"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "Gate:" in err
+    assert "unknown severity" in err
+
+
 def test_cli_gate_kev_matches_only_exploited(tmp_path: Path):
     db = _db(tmp_path)
     req = tmp_path / "requirements.txt"

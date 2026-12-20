@@ -37,9 +37,10 @@ def test_gate_severity_thresholds_include_higher_bands():
     assert [f.rank for f in gate_failures(findings, "any")] == [1, 2, 3, 4]
 
 
-def test_gate_ignores_unknown_severity_below_any():
-    assert gate_failures([make(1, "unknown")], "medium") == []
-    assert len(gate_failures([make(1, "unknown")], "any")) == 1
+def test_gate_trips_on_unknown_severity_and_still_ignores_low():
+    for level in ("medium", "high", "critical", "any"):
+        assert [f.rank for f in gate_failures([make(1, "unknown")], level)] == [1]
+    assert gate_failures([make(1, "low")], "medium") == []
 
 
 def test_gate_empty_and_unknown_level():

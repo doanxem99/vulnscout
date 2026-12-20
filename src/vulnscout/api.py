@@ -203,6 +203,9 @@ def create_app(
                 "level": request.fail_on,
                 "failed": bool(failures) or bool(result.not_checked),
                 "count": len(failures),
+                "unknown": sum(
+                    1 for finding in failures if finding.advisory.severity == "unknown"
+                ),
                 "not_checked": len(result.not_checked),
             }
         return {
