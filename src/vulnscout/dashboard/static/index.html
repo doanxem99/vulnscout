@@ -2181,7 +2181,7 @@ pyspark==2.4.0</textarea>
           finish(
             quick.mode === "online"
               ? "Online mode. Matched advisories were sent to " + providerLabel + "."
-              : "Local mode. Nothing left this machine."
+              : "Local mode. This scan sent no dependency data to a remote model."
           );
           return null;
         }
@@ -2201,7 +2201,7 @@ pyspark==2.4.0</textarea>
           finish(
             full.mode === "online"
               ? "Online mode. Matched advisories were sent to " + providerLabel + "."
-              : "Local mode. Nothing left this machine."
+              : "Local mode. This scan sent no dependency data to a remote model."
           );
         });
       })

@@ -143,6 +143,15 @@ def test_dashboard_width_sweep_and_live_resize(dashboard_url, browser):
     page.close()
 
 
+def test_dashboard_local_status_does_not_claim_nothing_left_machine(dashboard_url, browser):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    scan(page, dashboard_url)
+    text = page.locator("#rail-status").text_content() or ""
+    assert "remote model" in text
+    assert "Nothing left this machine" not in text
+    page.close()
+
+
 def test_dashboard_coarse_pointer_targets_and_file_input(dashboard_url, browser):
     context = browser.new_context(
         viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True

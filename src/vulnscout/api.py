@@ -38,7 +38,8 @@ MAX_BODY_BYTES = 8_000_000
 
 LOCAL_NOTICE = (
     "Local mode: matching, ranking and explanations run on this machine through Ollama. "
-    "Nothing leaves it."
+    "This scan sent no dependency data to a remote model; vulnscout sync sends package "
+    "names and versions to api.osv.dev."
 )
 
 
@@ -74,9 +75,9 @@ def _request_settings(base: Settings, mode: str | None) -> Settings:
 
 def _online_notice(settings: Settings) -> str:
     return (
-        "Online mode: the question and the matched advisories are sent to the "
-        f"{online_provider_label(settings)} at {settings.online_base_url}. "
-        "Your full dependency list is never sent."
+        "Online mode: only the question and matched advisories are sent to the "
+        f"{online_provider_label(settings)} at {settings.online_base_url} for model calls; "
+        "vulnscout sync separately sends package names and versions to api.osv.dev."
     )
 
 
