@@ -18,7 +18,6 @@ from packaging.version import InvalidVersion, Version
 from vulnscout.matching import parse_semver, valid_packagist_version
 from vulnscout.models import Package, normalize_name
 from vulnscout.parsing import (
-    parse_requirements_report,
     parse_requirements_text_report,
 )
 

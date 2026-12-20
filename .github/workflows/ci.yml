@@ -10,11 +10,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install pinned dependencies
         run: |
@@ -22,6 +26,8 @@ jobs:
           pip install -e . --no-deps
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Lint
+        run: python -m ruff check src tests
       - name: Test
         run: python -m pytest -q
       - name: Build wheel
