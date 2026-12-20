@@ -92,6 +92,8 @@ and actions stack in one column so the name never wraps per character.
 - Sources row: mono links to OSV, NVD and one named advisory reference.
 - Answer block: 1px left rule, prose, cited IDs as links.
 - Follow-up field: square 1px border, 36px minimum height.
+- Glossary: native `<details>` in the limits footer; six plain-language terms for KEV, CVSS,
+  advisory, build gate, fix choice and withheld summaries; single-column below 640px.
 - Coarse pointers (touch screens) raise controls, summaries and form fields to 44px and form
   text to 1rem so targets stay tappable and mobile browsers do not zoom on focus. The file
   input's filename text stays 0.75rem; its selector button keeps 1rem.
