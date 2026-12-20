@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Callable
 
 from vulnscout.cache import ResponseCache
 from vulnscout.llm.client import LLMClient
@@ -13,7 +11,6 @@ from vulnscout.llm.qa import answer_question
 from vulnscout.matching import match_packages
 from vulnscout.models import Advisory, Answer, Explanation, Finding, Package
 from vulnscout.osv_store import OSVStore
-from vulnscout.parsing import parse_requirements_text
 from vulnscout.ranking import rank_findings
 
 LIMITS_NOTICE = (
