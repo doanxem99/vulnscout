@@ -105,6 +105,7 @@ def advisory_from_osv(raw: dict, package_name: str, ecosystem: str = "PyPI") -> 
             score = cvss_v3_base_score(item.get("score", ""))
             break
     ranges: list[AffectedRange] = []
+    versions: list[str] = []
     wanted = normalize_name(package_name, ecosystem)
     for affected in raw.get("affected", []):
         pkg = affected.get("package", {})
@@ -112,6 +113,9 @@ def advisory_from_osv(raw: dict, package_name: str, ecosystem: str = "PyPI") -> 
             continue
         if normalize_name(pkg.get("name", ""), ecosystem) != wanted:
             continue
+        for version in affected.get("versions", []) or []:
+            if isinstance(version, str) and version not in versions:
+                versions.append(version)
         for entry in affected.get("ranges", []):
             if entry.get("type", "ECOSYSTEM") not in ("ECOSYSTEM", "SEMVER"):
                 continue
@@ -129,6 +133,7 @@ def advisory_from_osv(raw: dict, package_name: str, ecosystem: str = "PyPI") -> 
         references=tuple(r.get("url", "") for r in raw.get("references", []) if r.get("url")),
         severity_label=str(label).lower() if label else "",
         package_ecosystem=ecosystem,
+        affected_versions=tuple(versions),
     )
 
 
@@ -471,7 +476,7 @@ class OSVStore:
                     if raw["id"] in seen[key] or raw.get("withdrawn"):
                         continue
                     advisory = advisory_from_osv(raw, name, ecosystem)
-                    if not advisory.affected_ranges:
+                    if not advisory.affected_ranges and not advisory.affected_versions:
                         continue
                     seen[key].add(raw["id"])
                     result[key].append(advisory)

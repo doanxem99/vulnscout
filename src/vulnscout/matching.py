@@ -245,9 +245,13 @@ def match_packages(packages: list[Package], store: OSVStore) -> list[Finding]:
     for package in packages:
         key = (package.ecosystem, normalize_name(package.name, package.ecosystem))
         for advisory in advisories_by_package.get(key, ()):
-            if not advisory.affected_ranges:
-                continue
-            if is_version_affected(package.version, advisory.affected_ranges, package.ecosystem):
+            if advisory.affected_ranges:
+                affected = is_version_affected(
+                    package.version, advisory.affected_ranges, package.ecosystem
+                )
+            else:
+                affected = package.version in advisory.affected_versions
+            if affected:
                 nearest_fix = fixed_version_for(
                     package.version,
                     advisory.affected_ranges,
