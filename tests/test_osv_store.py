@@ -161,6 +161,57 @@ def test_sync_reuses_unchanged_stub_and_fetches_modified(tmp_path: Path):
         assert state["gets"] == 2
 
 
+def test_partial_sync_stores_successful_records_and_raises(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    packages = [
+        Package("good", "1.0.0", "good==1.0.0"),
+        Package("bad", "1.0.0", "bad==1.0.0"),
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/querybatch"):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {"vulns": [{"id": "GOOD-1", "modified": "2026-01-01T00:00:00Z"}]},
+                        {"vulns": [{"id": "BAD-1", "modified": "2026-01-01T00:00:00Z"}]},
+                    ]
+                },
+            )
+        if request.url.path.endswith("/BAD-1"):
+            return httpx.Response(500, json={"error": "boom"})
+        name = "good" if request.url.path.endswith("/GOOD-1") else "bad"
+        return httpx.Response(
+            200,
+            json={
+                "id": "GOOD-1" if name == "good" else "BAD-1",
+                "modified": "2026-01-01T00:00:00Z",
+                "summary": "test",
+                "affected": [
+                    {
+                        "package": {"ecosystem": "PyPI", "name": name},
+                        "ranges": [
+                            {
+                                "type": "ECOSYSTEM",
+                                "events": [{"introduced": "0"}, {"fixed": "2.0.0"}],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPError):
+            store.sync_packages(packages, client=client)
+    assert store.get_advisories_for_package("good")
+    assert store.unsynced_packages([packages[0]]) == []
+    assert store.unsynced_packages([packages[1]]) == [packages[1]]
+
+
 def test_sync_sends_each_package_ecosystem(tmp_path: Path):
     import httpx
 

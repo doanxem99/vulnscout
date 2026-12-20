@@ -227,6 +227,23 @@ class OSVStore:
             ],
         )
 
+    def delete_synced_packages(self, packages: list[Package]) -> None:
+        if not packages:
+            return
+        with self._connect() as conn:
+            conn.executemany(
+                "DELETE FROM synced_packages "
+                "WHERE ecosystem = ? AND package_name = ? AND version = ?",
+                [
+                    (
+                        package.ecosystem,
+                        normalize_name(package.name, package.ecosystem),
+                        package.version,
+                    )
+                    for package in packages
+                ],
+            )
+
     def unsynced_packages(self, packages: list[Package]) -> list[Package]:
         if not packages:
             return []
@@ -304,8 +321,20 @@ class OSVStore:
                 results.extend(
                     self._fetch_remaining_pages(client, body["queries"], data["results"])
                 )
-            stored = self._store_full_records(client, packages, results)
+            stored, failures, failed_packages = self._store_full_records(
+                client, packages, results
+            )
+            if failed_packages:
+                self.delete_synced_packages(failed_packages)
             self._reconcile_stale(client, packages, results, existing)
+            if failures:
+                sample = "; ".join(
+                    f"{advisory_id}: {message}"
+                    for advisory_id, message in list(failures.items())[:3]
+                )
+                raise httpx.HTTPError(
+                    f"Failed to fetch {len(failures)} advisory record(s): {sample}"
+                )
             return stored
         finally:
             if owned:
@@ -400,7 +429,7 @@ class OSVStore:
 
     def _store_full_records(
         self, client: httpx.Client, packages: list[Package], results: list[dict]
-    ) -> int:
+    ) -> tuple[int, dict[str, str], list[Package]]:
         """querybatch returns stubs without ranges, so fetch each full record once."""
         stubs = {
             vuln["id"]: vuln for result in results for vuln in result.get("vulns", [])
@@ -416,15 +445,22 @@ class OSVStore:
             )
         ]
         full: dict[str, dict] = {}
+        failures: dict[str, str] = {}
 
-        def fetch(vuln_id: str) -> tuple[str, dict]:
-            response = client.get(f"{OSV_VULN_URL}/{vuln_id}")
-            response.raise_for_status()
-            return vuln_id, response.json()
+        def fetch(vuln_id: str) -> tuple[str, dict | None, str | None]:
+            try:
+                response = client.get(f"{OSV_VULN_URL}/{vuln_id}")
+                response.raise_for_status()
+                return vuln_id, response.json(), None
+            except httpx.HTTPError as exc:
+                return vuln_id, None, " ".join(str(exc).split())[:200]
 
         with ThreadPoolExecutor(max_workers=8) as pool:
-            for vuln_id, record in pool.map(fetch, to_fetch):
-                full[vuln_id] = record
+            for vuln_id, record, error in pool.map(fetch, to_fetch):
+                if error is not None:
+                    failures[vuln_id] = error
+                elif record is not None:
+                    full[vuln_id] = record
 
         def record_for(vuln_id: str) -> dict:
             if vuln_id in full:
@@ -435,11 +471,25 @@ class OSVStore:
 
         enriched = {
             "results": [
-                {"vulns": [record_for(vuln["id"]) for vuln in result.get("vulns", [])]}
+                {
+                    "vulns": [
+                        record_for(vuln["id"])
+                        for vuln in result.get("vulns", [])
+                        if vuln["id"] not in failures
+                    ]
+                }
                 for result in results
             ]
         }
-        return self.upsert_advisories_from_osv_batch(packages, enriched)
+        stored_count = self.upsert_advisories_from_osv_batch(packages, enriched)
+        failed_packages = [
+            package
+            for package, result in zip(packages, results)
+            if any(
+                vuln["id"] in failures for vuln in result.get("vulns", [])
+            )
+        ]
+        return stored_count, failures, failed_packages
 
     def upsert_kev_json(self, kev_json: dict) -> int:
         entries = kev_json.get("vulnerabilities")
