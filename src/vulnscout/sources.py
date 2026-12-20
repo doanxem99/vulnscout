@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import tempfile
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -53,17 +52,6 @@ def _read_toml(path: Path) -> dict:
     if not isinstance(document, dict):
         raise SourceError(f"{path}: expected a TOML table")
     return document
-
-
-def _read_json(path: Path) -> dict:
-    try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise SourceError(f"{path}: cannot read JSON: {exc}") from exc
-    if not isinstance(document, dict):
-        raise SourceError(f"{path}: expected a JSON object")
-    return document
-
 
 
 def _toml_text(content: str, label: str) -> dict:
@@ -218,11 +206,6 @@ def _requirements_packages(report, where: str, resolver) -> list[Package]:
             )
         )
     return _dedupe(packages)
-
-
-def _load_requirements(path: Path, resolver) -> tuple[list[Package], list[str]]:
-    report = parse_requirements_report(path, allow_unpinned=True)
-    return _requirements_packages(report, str(path), resolver), report.skipped
 
 
 def _requirement_constraint(req: Requirement) -> str:
@@ -567,22 +550,6 @@ def _pnpm_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
-def _load_yarn_lock(path: Path) -> tuple[list[Package], list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise SourceError(f"{path}: cannot read file: {exc}") from exc
-    return _yarn_parts(text, str(path))
-
-
-def _load_pnpm_lock(path: Path) -> tuple[list[Package], list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise SourceError(f"{path}: cannot read file: {exc}") from exc
-    return _pnpm_parts(text, str(path))
-
-
 def _cargo_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     skipped: list[str] = []
@@ -677,18 +644,6 @@ def _gemfile_parts(text: str, label: str) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), list(dict.fromkeys(skipped))
 
 
-def _load_cargo_lock(path: Path) -> tuple[list[Package], list[str]]:
-    return _cargo_parts(_read_toml(path), str(path))
-
-
-def _load_gemfile_lock(path: Path) -> tuple[list[Package], list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise SourceError(f"{path}: cannot read file: {exc}") from exc
-    return _gemfile_parts(text, str(path))
-
-
 def _composer_parts(document: dict, label: str) -> tuple[list[Package], list[str]]:
     packages: list[Package] = []
     skipped: list[str] = []
@@ -723,22 +678,6 @@ def _composer_parts(document: dict, label: str) -> tuple[list[Package], list[str
     if not seen_section:
         raise SourceError(f"{label}: no packages or packages-dev section")
     return _dedupe(packages), list(dict.fromkeys(skipped))
-
-
-def _load_composer_lock(path: Path) -> tuple[list[Package], list[str]]:
-    return _composer_parts(_read_json(path), str(path))
-
-
-def _load_package_lock(path: Path) -> tuple[list[Package], list[str]]:
-    return _package_lock_from_document(_read_json(path), str(path))
-
-
-def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise SourceError(f"{path}: cannot read file: {exc}") from exc
-    return _go_sum_from_text(text, str(path))
 
 
 def _load_source(
@@ -788,7 +727,7 @@ def _load_source(
         return LoadedSource(packages, "pyproject", path, tuple(skipped))
     report = parse_requirements_text_report(
         content,
-        base_dir=path.parent if path is not None else None,
+        base_dir=path.resolve().parent if path is not None else None,
         allow_includes=path is not None,
         allow_unpinned=path is not None,
     )
