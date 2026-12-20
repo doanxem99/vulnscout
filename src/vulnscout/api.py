@@ -203,15 +203,16 @@ def create_app(
             failures = gate_failures(result.findings, request.fail_on)
             gate = {
                 "level": request.fail_on,
-                "failed": bool(failures),
+                "failed": bool(failures) or bool(result.not_checked),
                 "count": len(failures),
+                "not_checked": len(result.not_checked),
             }
         return {
             "mode": resolved.mode,
             "notice": _online_notice(resolved) if resolved.is_online else LOCAL_NOTICE,
             "limits_notice": LIMITS_NOTICE,
             "source_kind": source.kind,
-            "not_checked": list(source.skipped),
+            "not_checked": list(source.skipped) + list(result.not_checked),
             "gate": gate,
             "packages": [
                 {

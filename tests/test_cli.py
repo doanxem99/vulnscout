@@ -34,7 +34,8 @@ def test_cli_scan_json_without_llm(tmp_path: Path, capsys):
     assert payload["findings"]
     assert payload["findings"][0]["rank"] == 1
     assert payload["findings"][0]["in_kev"] is True
-    assert payload["no_match"] == ["flask"]
+    assert payload["no_match"] == []
+    assert payload["not_checked"] == ["flask 3.0.0 (not synced)"]
     assert "does not replace one" in payload["limits_notice"]
 
 
@@ -137,10 +138,36 @@ def test_cli_gate_trips_and_writes_both_sboms(tmp_path: Path, capsys):
 
 def test_cli_gate_passes_below_threshold(tmp_path: Path):
     db = _db(tmp_path)
+    store = OSVStore(db)
+    store.init_db()
+    store.upsert_advisories_from_osv_batch(
+        [Package("flask", "3.0.0", "flask==3.0.0")], {"results": [{"vulns": []}]}
+    )
     req = tmp_path / "requirements.txt"
     req.write_text("flask==3.0.0\n", encoding="utf-8")
     code = main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "any"])
     assert code == 0
+
+
+def test_cli_gate_trips_on_unsynced_package(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    code = main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "any"])
+    assert code == 1
+    captured = capsys.readouterr()
+    assert "Not checked: flask 3.0.0 (not synced)" in captured.err
+    assert "Gate:" in captured.err
+
+
+def test_cli_scan_json_reports_unsynced_not_no_match(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["no_match"] == []
+    assert payload["not_checked"] == ["flask 3.0.0 (not synced)"]
 
 
 def test_cli_gate_kev_matches_only_exploited(tmp_path: Path):

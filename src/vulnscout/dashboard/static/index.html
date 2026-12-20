@@ -2049,9 +2049,19 @@ pyspark==2.4.0</textarea>
       gateStatus.textContent = "No gate set. Pick a level for a release verdict.";
     } else if (gate.failed) {
       gateStatus.className = "gate-line fail";
-      gateStatus.textContent =
-        "Build gate fails: " + gate.count + " " + gateLabel(gate.level) +
-        (gate.count === 1 ? " finding." : " findings.");
+      var reasons = [];
+      if (gate.count) {
+        reasons.push(
+          gate.count + " " + gateLabel(gate.level) +
+          (gate.count === 1 ? " finding" : " findings")
+        );
+      }
+      if (gate.not_checked) {
+        reasons.push(
+          gate.not_checked + (gate.not_checked === 1 ? " package not synced" : " packages not synced")
+        );
+      }
+      gateStatus.textContent = "Build gate fails: " + reasons.join("; ") + ".";
     } else {
       gateStatus.className = "gate-line pass";
       gateStatus.textContent = "Build gate passes at " + gateLabel(gate.level) + ".";

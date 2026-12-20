@@ -110,6 +110,8 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         compression_level=settings.compression_level,
         explain=not args.no_llm,
     )
+    for item in result.not_checked:
+        print(f"Not checked: {item}", file=sys.stderr)
     if args.sbom:
         try:
             Path(args.sbom).write_text(
@@ -137,6 +139,12 @@ def _cmd_scan(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             gate_status = 1
+        if result.not_checked:
+            print(
+                f"Gate: {len(result.not_checked)} package(s) not synced",
+                file=sys.stderr,
+            )
+            gate_status = 1
     args.gate_status = gate_status
 
     if args.json:
@@ -151,6 +159,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
                 for p in result.packages
             ],
             "no_match": result.no_match,
+            "not_checked": list(source.skipped) + list(result.not_checked),
             "findings": [
                 finding_dict(
                     finding,

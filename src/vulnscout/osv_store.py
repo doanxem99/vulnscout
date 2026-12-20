@@ -179,6 +179,13 @@ class OSVStore:
                     response_json TEXT NOT NULL,
                     created_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS synced_packages (
+                    ecosystem TEXT NOT NULL,
+                    package_name TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    synced_at TEXT NOT NULL,
+                    PRIMARY KEY (ecosystem, package_name, version)
+                );
                 """
             )
             columns = [row[1] for row in conn.execute("PRAGMA table_info(package_index)")]
@@ -197,6 +204,42 @@ class OSVStore:
                     DROP TABLE package_index_old;
                     """
                 )
+
+    def _record_coverage(
+        self, conn: sqlite3.Connection, packages: list[Package], now: str
+    ) -> None:
+        conn.executemany(
+            "INSERT OR REPLACE INTO synced_packages VALUES (?, ?, ?, ?)",
+            [
+                (
+                    package.ecosystem,
+                    normalize_name(package.name, package.ecosystem),
+                    package.version,
+                    now,
+                )
+                for package in packages
+            ],
+        )
+
+    def unsynced_packages(self, packages: list[Package]) -> list[Package]:
+        if not packages:
+            return []
+        with self._connect() as conn:
+            covered = set(
+                conn.execute(
+                    "SELECT ecosystem, package_name, version FROM synced_packages"
+                ).fetchall()
+            )
+        return [
+            package
+            for package in packages
+            if (
+                package.ecosystem,
+                normalize_name(package.name, package.ecosystem),
+                package.version,
+            )
+            not in covered
+        ]
 
     def upsert_advisories_from_osv_batch(
         self, packages: list[Package], batch_json: dict
@@ -220,6 +263,7 @@ class OSVStore:
                         (package.ecosystem, name, vuln["id"]),
                     )
                     stored += 1
+            self._record_coverage(conn, packages[: len(rows)], now)
         return stored
 
     def sync_packages(

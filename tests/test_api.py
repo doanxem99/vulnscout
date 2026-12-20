@@ -86,11 +86,31 @@ def test_api_scan_returns_ranked_findings_with_explanations(tmp_path: Path):
 
 
 def test_api_scan_reports_no_match_without_claiming_safe(tmp_path: Path):
-    app, _ = _app(tmp_path)
+    app, store = _app(tmp_path)
+    store.upsert_advisories_from_osv_batch(
+        [
+            Package("requests", "99.0.0", "requests==99.0.0"),
+            Package("flask", "3.0.0", "flask==3.0.0"),
+        ],
+        {"results": [{"vulns": []}, {"vulns": []}]},
+    )
     client = TestClient(app)
     data = client.post("/scan", json={"requirements_text": "requests==99.0.0\nflask==3.0.0"}).json()
     assert data["findings"] == []
     assert data["no_match"] == ["flask", "requests"]
+    assert data["not_checked"] == []
+
+
+def test_api_scan_gate_fails_on_unsynced_package(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    data = TestClient(app).post(
+        "/scan",
+        json={"requirements_text": "flask==3.0.0", "fail_on": "any"},
+    ).json()
+    assert data["not_checked"] == ["flask 3.0.0 (not synced)"]
+    assert data["no_match"] == []
+    assert data["gate"]["failed"] is True
+    assert data["gate"]["not_checked"] == 1
 
 
 def test_api_rejects_invalid_requirements(tmp_path: Path):
