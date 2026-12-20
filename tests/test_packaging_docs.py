@@ -80,6 +80,14 @@ def test_release_workflow_uses_trusted_publishing():
     assert "doanxem99" in releasing and "release.yml" in releasing and "pypi" in releasing
 
 
+def test_dev_extra_includes_browser_test_dependency():
+    import tomllib
+
+    document = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dev = document["project"]["optional-dependencies"]["dev"]
+    assert any(item.startswith("playwright") for item in dev)
+
+
 def test_ci_workflow_runs_the_offline_suite():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     lock = (ROOT / "requirements.txt").read_text(encoding="utf-8")
