@@ -18,7 +18,10 @@ from packaging.version import InvalidVersion, Version
 
 from vulnscout.matching import parse_semver, valid_packagist_version
 from vulnscout.models import Package, normalize_name
-from vulnscout.parsing import parse_requirements, parse_requirements_text
+from vulnscout.parsing import (
+    parse_requirements_report,
+    parse_requirements_text_report,
+)
 
 INSTALLED_ENV = "installed environment"
 
@@ -163,9 +166,9 @@ def _marker_allows(marker: str | None, where: str) -> bool:
 
 
 def _load_requirements(path: Path, resolver) -> tuple[list[Package], list[str]]:
-    parsed = parse_requirements(path, allow_unpinned=True)
+    report = parse_requirements_report(path, allow_unpinned=True)
     packages = []
-    for package in parsed:
+    for package in report.packages:
         if package.version:
             packages.append(package)
             continue
@@ -180,7 +183,7 @@ def _load_requirements(path: Path, resolver) -> tuple[list[Package], list[str]]:
                 package.markers,
             )
         )
-    return _dedupe(packages), []
+    return _dedupe(packages), report.skipped
 
 
 def _requirement_constraint(req: Requirement) -> str:
@@ -761,8 +764,8 @@ def load_dependencies_text(
             f"{filename}: pyproject.toml needs an installed environment to resolve ranges; "
             "upload poetry.lock, uv.lock, Pipfile.lock or requirements.txt instead"
         )
-    packages = parse_requirements_text(content, allow_includes=False)
-    return LoadedSource(packages, "requirements", None)
+    report = parse_requirements_text_report(content, allow_includes=False)
+    return LoadedSource(report.packages, "requirements", None, tuple(report.skipped))
 
 
 def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:

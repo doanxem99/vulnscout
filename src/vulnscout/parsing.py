@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -14,6 +16,35 @@ INCLUDE_PREFIXES = ("-r ", "--requirement ")
 
 class RequirementParseError(ValueError):
     """Raised when a requirements line cannot be scanned safely."""
+
+
+@dataclass(frozen=True)
+class RequirementParseResult:
+    packages: list[Package]
+    skipped: list[str]
+
+
+_HASH_OPTION_RE = re.compile(r"(?:^|\s)--hash(?:=|\s+)\S+")
+
+
+def _logical_lines(content: str):
+    pending: list[str] = []
+    start = 1
+    for lineno, raw in enumerate(content.splitlines(), start=1):
+        if not pending:
+            start = lineno
+        stripped = raw.rstrip()
+        if stripped.endswith("\\"):
+            pending.append(stripped[:-1].rstrip())
+            continue
+        if pending:
+            pending.append(raw.strip())
+            yield start, " ".join(part for part in pending if part)
+            pending = []
+        else:
+            yield lineno, raw
+    if pending:
+        yield start, " ".join(part for part in pending if part)
 
 
 def _resolve_version(spec: Requirement, where: str) -> str:
@@ -76,11 +107,14 @@ def _read_includes(
     stack: tuple[Path, ...],
     allow_includes: bool = True,
     allow_unpinned: bool = False,
-) -> tuple[list[Package], list[str]]:
+) -> RequirementParseResult:
     packages: list[Package] = []
-    visited: list[str] = []
-    for lineno, raw in enumerate(content.splitlines(), start=1):
+    skipped: list[str] = []
+    for lineno, raw in _logical_lines(content):
         line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        line = _HASH_OPTION_RE.sub(" ", line).strip()
         if not line:
             continue
         where = f"{base_dir}/line {lineno}"
@@ -98,19 +132,36 @@ def _read_includes(
                 raise RequirementParseError(f"Circular -r include: {chain}")
             if not target.is_file():
                 raise RequirementParseError(f"{where}: included file not found: {target}")
-            sub_packages, sub_notes = _read_includes(
+            sub = _read_includes(
                 target.read_text(encoding="utf-8"),
                 target.parent,
                 (*stack, target),
                 allow_includes,
                 allow_unpinned,
             )
-            packages.extend(sub_packages)
-            visited.append(str(target))
-            visited.extend(sub_notes)
+            packages.extend(sub.packages)
+            skipped.extend(sub.skipped)
+            continue
+        option = line.split(None, 1)[0]
+        if option in ("-e", "--editable", "-c", "--constraint") or line.startswith(
+            ("--editable=", "--constraint=")
+        ):
+            skipped.append(f"{line} ({where}: editable or constraint line)")
+            continue
+        if line.startswith("-"):
             continue
         packages.append(_parse_line(line, where, allow_unpinned))
-    return packages, visited
+    return RequirementParseResult(packages, skipped)
+
+
+def parse_requirements_text_report(
+    content: str,
+    base_dir: Path | None = None,
+    allow_includes: bool = True,
+    allow_unpinned: bool = False,
+) -> RequirementParseResult:
+    root = (base_dir or Path.cwd()).resolve()
+    return _read_includes(content, root, (), allow_includes, allow_unpinned)
 
 
 def parse_requirements_text(
@@ -119,21 +170,27 @@ def parse_requirements_text(
     allow_includes: bool = True,
     allow_unpinned: bool = False,
 ) -> list[Package]:
-    root = (base_dir or Path.cwd()).resolve()
-    return _read_includes(content, root, (), allow_includes, allow_unpinned)[0]
+    return parse_requirements_text_report(
+        content, base_dir, allow_includes, allow_unpinned
+    ).packages
 
 
-def parse_requirements(
+def parse_requirements_report(
     path: Path, allow_includes: bool = True, allow_unpinned: bool = False
-) -> list[Package]:
+) -> RequirementParseResult:
     resolved = path.resolve()
     if not resolved.is_file():
         raise RequirementParseError(f"requirements file not found: {resolved}")
-    packages, _ = _read_includes(
+    return _read_includes(
         resolved.read_text(encoding="utf-8"),
         resolved.parent,
         (resolved,),
         allow_includes,
         allow_unpinned,
     )
-    return packages
+
+
+def parse_requirements(
+    path: Path, allow_includes: bool = True, allow_unpinned: bool = False
+) -> list[Package]:
+    return parse_requirements_report(path, allow_includes, allow_unpinned).packages

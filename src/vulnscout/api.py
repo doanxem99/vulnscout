@@ -15,7 +15,7 @@ from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient
 from vulnscout.matching import match_packages
 from vulnscout.osv_store import OSVStore
-from vulnscout.parsing import RequirementParseError, parse_requirements_text
+from vulnscout.parsing import RequirementParseError
 from vulnscout.pipeline import (
     LIMITS_NOTICE,
     ScanResult,
@@ -105,9 +105,7 @@ def _guard_online(settings: Settings) -> None:
 
 
 def _source_for(text: str, filename: str | None) -> LoadedSource:
-    if filename:
-        return load_dependencies_text(text, filename)
-    return LoadedSource(parse_requirements_text(text, allow_includes=False), "requirements")
+    return load_dependencies_text(text, filename or "requirements.txt")
 
 
 def _client_error(exc: Exception) -> str:
