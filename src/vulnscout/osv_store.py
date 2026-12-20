@@ -335,6 +335,22 @@ class OSVStore:
                 result["next_page_token"] = page.get("next_page_token")
         return results
 
+    def _stored_raw_records(self, ids: list[str]) -> dict[str, dict]:
+        if not ids:
+            return {}
+        stored: dict[str, dict] = {}
+        with self._connect() as conn:
+            for start in range(0, len(ids), 400):
+                chunk = ids[start : start + 400]
+                placeholders = ",".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"SELECT id, raw_json FROM advisories WHERE id IN ({placeholders})",
+                    chunk,
+                ).fetchall()
+                for advisory_id, raw_json in rows:
+                    stored[advisory_id] = json.loads(raw_json)
+        return stored
+
     def _reconcile_stale(
         self,
         client: httpx.Client,
@@ -343,34 +359,44 @@ class OSVStore:
         existing: dict[tuple[str, str], set[str]],
     ) -> None:
         """Refresh or drop advisories that were indexed before but are absent now."""
-        now = datetime.now(timezone.utc).isoformat()
+        tasks: list[tuple[str, str, str]] = []
         for package, result in zip(packages, results):
             name = normalize_name(package.name, package.ecosystem)
             current = {vuln["id"] for vuln in result.get("vulns", [])}
-            stale = existing.get((package.ecosystem, name), set()) - current
-            for advisory_id in stale:
-                try:
-                    response = client.get(f"{OSV_VULN_URL}/{advisory_id}")
-                    if response.status_code == 404:
-                        with self._connect() as conn:
-                            self._delete_advisory(conn, advisory_id)
-                        continue
-                    response.raise_for_status()
-                    raw = response.json()
-                except httpx.HTTPError:
+            for advisory_id in sorted(existing.get((package.ecosystem, name), set()) - current):
+                tasks.append((package.ecosystem, name, advisory_id))
+        if not tasks:
+            return
+
+        def fetch_stale(task: tuple[str, str, str]) -> tuple[tuple[str, str, str], str, dict | None]:
+            _, _, advisory_id = task
+            try:
+                response = client.get(f"{OSV_VULN_URL}/{advisory_id}")
+                if response.status_code == 404:
+                    return task, "missing", None
+                response.raise_for_status()
+                return task, "raw", response.json()
+            except httpx.HTTPError:
+                return task, "skip", None
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(fetch_stale, tasks))
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            for (ecosystem, name, advisory_id), kind, raw in outcomes:
+                if kind == "skip":
                     continue
-                with self._connect() as conn:
-                    if raw.get("withdrawn"):
-                        self._delete_advisory(conn, advisory_id)
-                        continue
-                    conn.execute(
-                        "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
-                        (advisory_id, json.dumps(raw), now),
-                    )
-                    conn.execute(
-                        "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
-                        (package.ecosystem, name, advisory_id),
-                    )
+                if kind == "missing" or (raw is not None and raw.get("withdrawn")):
+                    self._delete_advisory(conn, advisory_id)
+                    continue
+                conn.execute(
+                    "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+                    (advisory_id, json.dumps(raw), now),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+                    (ecosystem, name, advisory_id),
+                )
 
     def _store_full_records(
         self, client: httpx.Client, packages: list[Package], results: list[dict]
@@ -379,6 +405,16 @@ class OSVStore:
         stubs = {
             vuln["id"]: vuln for result in results for vuln in result.get("vulns", [])
         }
+        stored = self._stored_raw_records(list(stubs))
+        to_fetch = [
+            vuln_id
+            for vuln_id, stub in stubs.items()
+            if not (
+                stub.get("modified")
+                and vuln_id in stored
+                and stored[vuln_id].get("modified") == stub.get("modified")
+            )
+        ]
         full: dict[str, dict] = {}
 
         def fetch(vuln_id: str) -> tuple[str, dict]:
@@ -387,16 +423,19 @@ class OSVStore:
             return vuln_id, response.json()
 
         with ThreadPoolExecutor(max_workers=8) as pool:
-            for vuln_id, record in pool.map(fetch, list(stubs)):
+            for vuln_id, record in pool.map(fetch, to_fetch):
                 full[vuln_id] = record
+
+        def record_for(vuln_id: str) -> dict:
+            if vuln_id in full:
+                return full[vuln_id]
+            if vuln_id in stored:
+                return stored[vuln_id]
+            return stubs[vuln_id]
+
         enriched = {
             "results": [
-                {
-                    "vulns": [
-                        full.get(vuln["id"], stubs[vuln["id"]])
-                        for vuln in result.get("vulns", [])
-                    ]
-                }
+                {"vulns": [record_for(vuln["id"]) for vuln in result.get("vulns", [])]}
                 for result in results
             ]
         }
