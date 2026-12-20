@@ -65,6 +65,26 @@ def _read_json(path: Path) -> dict:
     return document
 
 
+
+def _toml_text(content: str, label: str) -> dict:
+    try:
+        document = tomllib.loads(content)
+    except tomllib.TOMLDecodeError as exc:
+        raise SourceError(f"{label}: cannot read TOML: {exc}") from exc
+    if not isinstance(document, dict):
+        raise SourceError(f"{label}: expected a TOML table")
+    return document
+
+
+def _json_text(content: str, label: str) -> dict:
+    try:
+        document = json.loads(content)
+    except ValueError as exc:
+        raise SourceError(f"{label}: cannot read JSON: {exc}") from exc
+    if not isinstance(document, dict):
+        raise SourceError(f"{label}: expected a JSON object")
+    return document
+
 def _locked_version(name: str, version: str, where: str) -> str:
     try:
         Version(str(version))
@@ -284,20 +304,20 @@ def _load_pyproject(path: Path, resolver) -> tuple[list[Package], list[str]]:
     return _dedupe(packages), skipped
 
 
-def _load_poetry_lock(path: Path) -> tuple[list[Package], list[str]]:
-    document = _read_toml(path)
+def _poetry_lock_text(content: str, where: str) -> tuple[list[Package], list[str]]:
+    document = _toml_text(content, where)
     packages = []
     for entry in document.get("package") or []:
         if not isinstance(entry, dict) or not entry.get("name"):
             continue
         name = entry["name"]
-        version = _locked_version(name, entry.get("version", ""), str(path))
+        version = _locked_version(name, entry.get("version", ""), where)
         packages.append(Package(normalize_name(name, "PyPI"), version, f"{name}=={version}"))
     return _dedupe(packages), []
 
 
-def _load_uv_lock(path: Path) -> tuple[list[Package], list[str]]:
-    document = _read_toml(path)
+def _uv_lock_text(content: str, where: str) -> tuple[list[Package], list[str]]:
+    document = _toml_text(content, where)
     packages = []
     skipped: list[str] = []
     for entry in document.get("package") or []:
@@ -306,27 +326,27 @@ def _load_uv_lock(path: Path) -> tuple[list[Package], list[str]]:
         name = normalize_name(entry["name"], "PyPI")
         source = entry.get("source") or {}
         if {"editable", "directory", "virtual"} & set(source):
-            skipped.append(f"{name} ({path}: local or virtual package)")
+            skipped.append(f"{name} ({where}: local or virtual package)")
             continue
-        version = _locked_version(name, entry.get("version", ""), str(path))
+        version = _locked_version(name, entry.get("version", ""), where)
         packages.append(Package(name, version, f"{name}=={version}"))
     return _dedupe(packages), skipped
 
 
-def _load_pipfile_lock(path: Path) -> tuple[list[Package], list[str]]:
-    document = _read_json(path)
+def _pipfile_lock_text(content: str, where: str) -> tuple[list[Package], list[str]]:
+    document = _json_text(content, where)
     packages = []
     skipped: list[str] = []
     for section in ("default", "develop"):
         for name, entry in (document.get(section) or {}).items():
             if not isinstance(entry, dict):
-                skipped.append(f"{name} ({path}: unsupported entry)")
+                skipped.append(f"{name} ({where}: unsupported entry)")
                 continue
             version = str(entry.get("version", ""))
             if not version.startswith("=="):
-                skipped.append(f"{name} ({path}: no pinned version)")
+                skipped.append(f"{name} ({where}: no pinned version)")
                 continue
-            pinned = _locked_version(name, version[2:], str(path))
+            pinned = _locked_version(name, version[2:], where)
             packages.append(Package(normalize_name(name, "PyPI"), pinned, f"{name}=={pinned}"))
     return _dedupe(packages), skipped
 
@@ -721,114 +741,76 @@ def _load_go_sum(path: Path) -> tuple[list[Package], list[str]]:
     return _go_sum_from_text(text, str(path))
 
 
+def _load_source(
+    content: str,
+    name: str,
+    label: str,
+    path: Path | None,
+    resolver=installed_version,
+) -> LoadedSource:
+    if name.startswith("package-lock") and name.endswith(".json"):
+        packages, skipped = _package_lock_from_document(_json_text(content, label), label)
+        return LoadedSource(packages, "package-lock.json", path, tuple(skipped))
+    if name.startswith("yarn") and name.endswith(".lock"):
+        packages, skipped = _yarn_parts(content, label)
+        return LoadedSource(packages, "yarn.lock", path, tuple(skipped))
+    if name.startswith("pnpm-lock") and name.endswith((".yaml", ".yml")):
+        packages, skipped = _pnpm_parts(content, label)
+        return LoadedSource(packages, "pnpm-lock.yaml", path, tuple(skipped))
+    if name == "go.sum":
+        packages, skipped = _go_sum_from_text(content, label)
+        return LoadedSource(packages, "go.sum", path, tuple(skipped))
+    if name == "cargo.lock":
+        packages, skipped = _cargo_parts(_toml_text(content, label), label)
+        return LoadedSource(packages, "Cargo.lock", path, tuple(skipped))
+    if name == "gemfile.lock":
+        packages, skipped = _gemfile_parts(content, label)
+        return LoadedSource(packages, "Gemfile.lock", path, tuple(skipped))
+    if name == "composer.lock":
+        packages, skipped = _composer_parts(_json_text(content, label), label)
+        return LoadedSource(packages, "composer.lock", path, tuple(skipped))
+    text_loaders = {
+        "poetry.lock": ("poetry.lock", _poetry_lock_text),
+        "uv.lock": ("uv.lock", _uv_lock_text),
+        "pipfile.lock": ("pipfile.lock", _pipfile_lock_text),
+    }
+    if name in text_loaders:
+        kind, loader = text_loaders[name]
+        packages, skipped = loader(content, label)
+        return LoadedSource(packages, kind, path, tuple(skipped))
+    if name == "pyproject.toml":
+        if path is None:
+            raise SourceError(
+                f"{label}: pyproject.toml needs an installed environment to resolve ranges; "
+                "upload poetry.lock, uv.lock, Pipfile.lock or requirements.txt instead"
+            )
+        packages, skipped = _load_pyproject(path, resolver)
+        return LoadedSource(packages, "pyproject", path, tuple(skipped))
+    report = parse_requirements_text_report(
+        content,
+        base_dir=path.parent if path is not None else None,
+        allow_includes=path is not None,
+        allow_unpinned=path is not None,
+    )
+    packages = _requirements_packages(report, label, resolver)
+    return LoadedSource(packages, "requirements", path, tuple(report.skipped))
+
+
 def load_dependencies_text(
     content: str, filename: str = "requirements.txt", resolver=installed_version
 ) -> LoadedSource:
-    name = filename.lower()
-    if name.startswith("package-lock") and name.endswith(".json"):
-        try:
-            document = json.loads(content)
-        except ValueError as exc:
-            raise SourceError(f"{filename}: cannot read JSON: {exc}") from exc
-        if not isinstance(document, dict):
-            raise SourceError(f"{filename}: expected a JSON object")
-        packages, skipped = _package_lock_from_document(document, filename)
-        return LoadedSource(packages, "package-lock.json", None, tuple(skipped))
-    if name.startswith("yarn") and name.endswith(".lock"):
-        packages, skipped = _yarn_parts(content, filename)
-        return LoadedSource(packages, "yarn.lock", None, tuple(skipped))
-    if name.startswith("pnpm-lock") and name.endswith((".yaml", ".yml")):
-        packages, skipped = _pnpm_parts(content, filename)
-        return LoadedSource(packages, "pnpm-lock.yaml", None, tuple(skipped))
-    if name == "go.sum":
-        packages, skipped = _go_sum_from_text(content, filename)
-        return LoadedSource(packages, "go.sum", None, tuple(skipped))
-    if name == "cargo.lock":
-        try:
-            document = tomllib.loads(content)
-        except tomllib.TOMLDecodeError as exc:
-            raise SourceError(f"{filename}: cannot read TOML: {exc}") from exc
-        packages, skipped = _cargo_parts(document, filename)
-        return LoadedSource(packages, "Cargo.lock", None, tuple(skipped))
-    if name == "gemfile.lock":
-        packages, skipped = _gemfile_parts(content, filename)
-        return LoadedSource(packages, "Gemfile.lock", None, tuple(skipped))
-    if name == "composer.lock":
-        try:
-            document = json.loads(content)
-        except ValueError as exc:
-            raise SourceError(f"{filename}: cannot read JSON: {exc}") from exc
-        if not isinstance(document, dict):
-            raise SourceError(f"{filename}: expected a JSON object")
-        packages, skipped = _composer_parts(document, filename)
-        return LoadedSource(packages, "composer.lock", None, tuple(skipped))
-    text_loaders = {
-        "poetry.lock": _load_poetry_lock,
-        "uv.lock": _load_uv_lock,
-        "pipfile.lock": _load_pipfile_lock,
-    }
-    if name in text_loaders:
-        # These lockfiles are self-contained, so an upload can be parsed without a project.
-        with tempfile.TemporaryDirectory() as directory:
-            temp_path = Path(directory) / name
-            temp_path.write_text(content, encoding="utf-8")
-            try:
-                packages, skipped = text_loaders[name](temp_path)
-            except SourceError as exc:
-                raise SourceError(str(exc).replace(str(temp_path), filename)) from exc
-        skipped = [item.replace(str(temp_path), filename) for item in skipped]
-        return LoadedSource(packages, name, None, tuple(skipped))
-    if name == "pyproject.toml":
-        raise SourceError(
-            f"{filename}: pyproject.toml needs an installed environment to resolve ranges; "
-            "upload poetry.lock, uv.lock, Pipfile.lock or requirements.txt instead"
-        )
-    report = parse_requirements_text_report(content, allow_includes=False)
-    packages = _requirements_packages(report, filename, resolver)
-    return LoadedSource(packages, "requirements", None, tuple(report.skipped))
+    return _load_source(content, filename.lower(), filename, None, resolver)
 
 
 def load_dependencies(path: Path, resolver=installed_version) -> LoadedSource:
     path = Path(path)
     if not path.is_file():
         raise SourceError(f"dependency file not found: {path}")
-    name = path.name.lower()
-    if name.startswith("package-lock") and name.endswith(".json"):
-        packages, skipped = _load_package_lock(path)
-        return LoadedSource(packages, "package-lock.json", path, tuple(skipped))
-    if name.startswith("yarn") and name.endswith(".lock"):
-        packages, skipped = _load_yarn_lock(path)
-        return LoadedSource(packages, "yarn.lock", path, tuple(skipped))
-    if name.startswith("pnpm-lock") and name.endswith((".yaml", ".yml")):
-        packages, skipped = _load_pnpm_lock(path)
-        return LoadedSource(packages, "pnpm-lock.yaml", path, tuple(skipped))
-    if name == "go.sum":
-        packages, skipped = _load_go_sum(path)
-        return LoadedSource(packages, "go.sum", path, tuple(skipped))
-    if name == "cargo.lock":
-        packages, skipped = _load_cargo_lock(path)
-        return LoadedSource(packages, "Cargo.lock", path, tuple(skipped))
-    if name == "gemfile.lock":
-        packages, skipped = _load_gemfile_lock(path)
-        return LoadedSource(packages, "Gemfile.lock", path, tuple(skipped))
-    if name == "composer.lock":
-        packages, skipped = _load_composer_lock(path)
-        return LoadedSource(packages, "composer.lock", path, tuple(skipped))
-    parsers = {
-        "pyproject.toml": ("pyproject", _load_pyproject),
-        "poetry.lock": ("poetry.lock", _load_poetry_lock),
-        "uv.lock": ("uv.lock", _load_uv_lock),
-        "pipfile.lock": ("pipfile.lock", _load_pipfile_lock),
-    }
-    if name in parsers:
-        kind, parser = parsers[name]
-        if kind == "pyproject":
-            packages, skipped = parser(path, resolver)
-        else:
-            packages, skipped = parser(path)
-        return LoadedSource(packages, kind, path, tuple(skipped))
-    packages, skipped = _load_requirements(path, resolver)
-    return LoadedSource(packages, "requirements", path, tuple(skipped))
+    try:
+        content = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SourceError(f"{path}: cannot read file: {exc}") from exc
+    return _load_source(content, path.name.lower(), str(path), path, resolver)
 
 
 def scan_installed(distributions=None) -> list[Package]:
