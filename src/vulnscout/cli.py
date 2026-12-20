@@ -429,7 +429,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     bench = sub.add_parser("bench", help="Run the self-measurement harness.")
     bench.add_argument("--db", help="SQLite database path")
-    bench.add_argument("--json", action="store_true")
     bench.add_argument(
         "--cases",
         help="JSON file of hand-labelled {package, version, expected_affected} cases",

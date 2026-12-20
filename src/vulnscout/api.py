@@ -130,7 +130,6 @@ def create_app(
     app.state.settings = settings
     app.state.store = store
     app.state.llm_client = llm_client
-    app.state.cache = ResponseCache(settings.db_path)
     dashboard_html = DASHBOARD.read_text(encoding="utf-8")
 
     @app.middleware("http")

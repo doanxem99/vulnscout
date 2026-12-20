@@ -6,7 +6,7 @@ from vulnscout.config import Settings
 from vulnscout.llm.client import LLMClient, LLMResponse
 from vulnscout.models import Package
 from vulnscout.osv_store import OSVStore
-from vulnscout.pipeline import ask_text, scan_packages, scan_text
+from vulnscout.pipeline import ask_packages, scan_packages
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PACKAGES = [
@@ -48,16 +48,14 @@ def _store(tmp_path: Path) -> OSVStore:
     return store
 
 
-def test_scan_text_wraps_parsing_and_scanning(tmp_path: Path):
-    result = scan_text("requests==2.25.0\npyspark==2.4.0\n", _store(tmp_path))
-    assert len(result.packages) == 2
-    assert result.findings
-    assert result.no_match == []
-
-
 def test_scan_packages_respects_explain_limit(tmp_path: Path):
     client = CitingClient()
-    result = scan_text("requests==2.25.0\n", _store(tmp_path), client=client, explain_limit=1)
+    result = scan_packages(
+        [Package("requests", "2.25.0", "requests==2.25.0")],
+        _store(tmp_path),
+        client=client,
+        explain_limit=1,
+    )
     assert len(result.findings) > 1
     assert len(result.explanations) == 1
     assert client.calls == 1
@@ -86,10 +84,10 @@ def test_scan_reports_unsynced_packages_and_excludes_no_match(tmp_path: Path):
     assert result.no_match == []
 
 
-def test_ask_text_returns_a_cited_answer(tmp_path: Path):
-    answer = ask_text(
+def test_ask_packages_returns_a_cited_answer(tmp_path: Path):
+    answer = ask_packages(
         "Which advisory affects requests?",
-        "requests==2.25.0\n",
+        [Package("requests", "2.25.0", "requests==2.25.0")],
         _store(tmp_path),
         CitingClient(),
     )
