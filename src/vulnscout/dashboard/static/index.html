@@ -2180,7 +2180,7 @@ pyspark==2.4.0</textarea>
           announce("Matching done. No advisories matched these packages.", false);
           finish(
             quick.mode === "online"
-              ? "Online mode. Matched advisories were sent to " + providerLabel + "."
+              ? "Online mode. No model call was made for this scan."
               : "Local mode. This scan sent no dependency data to a remote model."
           );
           return null;
@@ -2200,7 +2200,8 @@ pyspark==2.4.0</textarea>
           );
           finish(
             full.mode === "online"
-              ? "Online mode. Matched advisories were sent to " + providerLabel + "."
+              ? "Online mode. Question, package names/versions, and matched advisories went to " +
+                providerLabel + "."
               : "Local mode. This scan sent no dependency data to a remote model."
           );
         });

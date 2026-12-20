@@ -75,9 +75,9 @@ def _request_settings(base: Settings, mode: str | None) -> Settings:
 
 def _online_notice(settings: Settings) -> str:
     return (
-        "Online mode: only the question and matched advisories are sent to the "
-        f"{online_provider_label(settings)} at {settings.online_base_url} for model calls; "
-        "vulnscout sync separately sends package names and versions to api.osv.dev."
+        "Online mode: the question, package names and versions, and matched advisories are "
+        f"sent to the {online_provider_label(settings)} at {settings.online_base_url} for "
+        "model calls; vulnscout sync separately sends package names and versions to api.osv.dev."
     )
 
 
