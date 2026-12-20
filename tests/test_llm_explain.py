@@ -7,7 +7,7 @@ import pytest
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings
 from vulnscout.llm.client import LLMClient, LLMResponse, OnlineOptInRequiredError
-from vulnscout.llm.explain import explain_finding
+from vulnscout.llm.explain import _check_fixed_version, explain_finding
 from vulnscout.llm.prompts import PROMPT_VERSION, format_finding_prompt
 from vulnscout.models import Advisory, AffectedRange, Finding, Package
 
@@ -65,6 +65,50 @@ def test_explain_accepts_valid_cited_answer():
     assert exp.refused is False
     assert exp.citations == ("GHSA-j8r2-6x86-q33q",)
     assert exp.fixed_version == "2.31.0"
+
+
+def test_fixed_version_check_uses_ecosystem_version_rules():
+    go_pkg = Package(
+        "example", "0.0.0-20190101000000-aaaaaaaaaaaa", "example", ecosystem="Go"
+    )
+    go_adv = Advisory(
+        "GHSA-go",
+        "example",
+        "summary",
+        fixed_version="0.0.0-20220314234659-1baeb1ce4c0b",
+        package_ecosystem="Go",
+    )
+    go_finding = Finding(go_pkg, go_adv, rank=1)
+    assert (
+        _check_fixed_version(go_finding, "0.0.0-20220314234659-1baeb1ce4c0b") is None
+    )
+    assert "below the published fix" in (
+        _check_fixed_version(go_finding, "0.0.0-20210101000000-bbbbbbbbbbbb") or ""
+    )
+
+    npm_pkg = Package("example", "2.0.0", "example", ecosystem="npm")
+    npm_adv = Advisory(
+        "GHSA-npm",
+        "example",
+        "summary",
+        fixed_version="3.0.0-next.5",
+        package_ecosystem="npm",
+    )
+    npm_finding = Finding(npm_pkg, npm_adv, rank=1)
+    assert _check_fixed_version(npm_finding, "3.0.0-next.5") is None
+    assert "not newer" in (
+        _check_fixed_version(npm_finding, "2.0.0-next.5") or ""
+    )
+
+    reply = {
+        "plain_explanation": "The npm package has a published vulnerability.",
+        "recommended_action": "Install example 2.0.0 to match the current version.",
+        "fixed_version": "3.0.0-next.5",
+        "citations": ["GHSA-npm"],
+    }
+    exp = explain_finding(npm_finding, FakeLLMClient(reply))
+    assert exp.refused is True
+    assert "below the published fix" in exp.plain_explanation
 
 
 def test_explain_rejects_hallucinated_citation():

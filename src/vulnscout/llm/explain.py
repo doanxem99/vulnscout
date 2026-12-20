@@ -5,12 +5,11 @@ from __future__ import annotations
 import re
 from dataclasses import asdict
 
-from packaging.version import InvalidVersion, Version
-
 from vulnscout.cache import ResponseCache
 from vulnscout.llm.client import LLMClient, LLMError
 from vulnscout.llm.jsonutil import parse_json_object
 from vulnscout.llm.prompts import PROMPT_VERSION, format_finding_prompt
+from vulnscout.matching import _compare
 from vulnscout.models import Explanation, Finding
 
 _SAFE_CLAIMS = (
@@ -61,22 +60,17 @@ def _check_fixed_version(finding: Finding, claimed: str | None) -> str | None:
     """Return an error message when the claimed fix cannot fix the installed version."""
     if claimed is None:
         return None
-    try:
-        claimed_version = Version(claimed)
-    except InvalidVersion:
+    ecosystem = finding.package.ecosystem
+    comparison = _compare(claimed, finding.package.version, ecosystem)
+    if comparison is None:
         return f"fixed_version '{claimed}' is not a valid version"
-    try:
-        if claimed_version <= Version(finding.package.version):
-            return f"fixed_version '{claimed}' is not newer than the installed version"
-    except InvalidVersion:
-        pass
+    if comparison <= 0:
+        return f"fixed_version '{claimed}' is not newer than the installed version"
     minimum = finding.advisory.fixed_version
     if minimum:
-        try:
-            if claimed_version < Version(minimum):
-                return f"fixed_version '{claimed}' is below the published fix {minimum}"
-        except InvalidVersion:
-            pass
+        below = _compare(claimed, minimum, ecosystem)
+        if below is not None and below < 0:
+            return f"fixed_version '{claimed}' is below the published fix {minimum}"
     return None
 
 
@@ -135,15 +129,14 @@ def _validate(finding: Finding, payload: dict, defend: bool) -> str | None:
             if phrase in prose:
                 return f"output contradicts the published fix ('{phrase}')"
         if re.search(r"\b(downgrade|downgrading|pin|install)\b", (action or "").lower()):
+            ecosystem = finding.package.ecosystem
             for candidate in re.findall(r"\d+(?:\.\d+){1,3}", action or ""):
-                try:
-                    if Version(candidate) < Version(finding.advisory.fixed_version):
-                        return (
-                            f"action recommends version {candidate}, below the published fix "
-                            f"{finding.advisory.fixed_version}"
-                        )
-                except InvalidVersion:
-                    continue
+                below = _compare(candidate, finding.advisory.fixed_version, ecosystem)
+                if below is not None and below < 0:
+                    return (
+                        f"action recommends version {candidate}, below the published fix "
+                        f"{finding.advisory.fixed_version}"
+                    )
     return None
 
 
