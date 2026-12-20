@@ -134,8 +134,14 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     if args.fail_on:
         failures = gate_failures(result.findings, args.fail_on)
         if failures:
+            unknown = sum(
+                1 for finding in failures if finding.advisory.severity == "unknown"
+            )
+            detail = (
+                f" ({unknown} unknown severity)" if unknown else ""
+            )
             print(
-                f"Gate: {len(failures)} finding(s) at or above '{args.fail_on}'",
+                f"Gate: {len(failures)} finding(s) at or above '{args.fail_on}'{detail}",
                 file=sys.stderr,
             )
             gate_status = 1

@@ -133,6 +133,16 @@ def test_api_scan_accepts_requirement_options_hashes_and_reports_editable(tmp_pa
     assert any("-e ." in item for item in data["not_checked"])
 
 
+def test_api_gate_reports_unknown_count(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    data = TestClient(app).post(
+        "/scan",
+        json={"requirements_text": "pyspark==2.4.0", "fail_on": "high", "explain": False},
+    ).json()
+    assert data["gate"]["failed"] is True
+    assert data["gate"]["unknown"] >= 1
+
+
 def test_api_rejects_invalid_requirements(tmp_path: Path):
     app, _ = _app(tmp_path)
     client = TestClient(app)

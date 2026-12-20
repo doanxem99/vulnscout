@@ -49,7 +49,8 @@ def gate_failures(findings: list[Finding], level: str) -> list[Finding]:
         selected = [
             finding
             for finding in findings
-            if _SEVERITY_RANK.get(finding.advisory.severity, 0) >= threshold
+            if finding.advisory.severity == "unknown"
+            or _SEVERITY_RANK.get(finding.advisory.severity, 0) >= threshold
         ]
     return sorted(selected, key=lambda finding: finding.rank or 0)
 
