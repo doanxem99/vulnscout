@@ -40,7 +40,7 @@ Close the deferred dashboard findings from 0.9.5: clear the reduced-motion KEV h
 - `python -m build --wheel`: built `vulnscout-0.9.6-py3-none-any.whl`.
 - `impeccable detect`: only accepted `cream-palette` warning; `docs/images/social-preview.png` is 1280x640 PNG.
 - Manual browser check: glossary opens desktop/mobile with zero horizontal overflow; touch summary height 44px; desktop summaries raised from 17-18px to >=24px per WCAG 2.5.8 target size.
-- Review follow-up: README Development now lists `pip install -r requirements.txt` and `python -m playwright install chromium` before pytest so local browser tests are runnable.
+- Review follow-ups: README Development now lists `pip install -r requirements.txt` and `python -m playwright install chromium` before pytest so local browser tests are runnable; `requirements.txt` pins Playwright's `greenlet==3.5.6` transitive dependency.
 
 ## Verification
 
