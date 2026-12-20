@@ -87,6 +87,20 @@ def test_requirements_ranges_resolve_from_environment_like_pyproject(tmp_path: P
         load_dependencies_text("django>=3.2\n", resolver=fake({}))
 
 
+def test_go_sum_ignores_go_mod_only_versions():
+    from vulnscout.sources import load_dependencies_text
+
+    text = (
+        "golang.org/x/text v0.3.0/go.mod h1:aaa\n"
+        "golang.org/x/text v0.14.0 h1:bbb\n"
+        "github.com/only-go-mod v1.1.0/go.mod h1:ccc\n"
+    )
+    loaded = load_dependencies_text(text, "go.sum")
+    assert [(p.name, p.version) for p in loaded.packages] == [
+        ("golang.org/x/text", "v0.14.0")
+    ]
+
+
 def test_load_dependencies_text_rejects_bad_npm_json():
     from vulnscout.sources import SourceError, load_dependencies_text
 
@@ -241,7 +255,7 @@ def test_load_go_sum():
     assert ("github.com/BurntSushi/toml", "v1.3.2", "Go") in triples
     assert ("golang.org/x/text", "v0.3.6", "Go") in triples
     assert ("golang.org/x/crypto", "v0.0.0-20231012003039-104605ab7028", "Go") in triples
-    assert ("github.com/only-go-mod", "v1.1.0", "Go") in triples
+    assert ("github.com/only-go-mod", "v1.1.0", "Go") not in triples
     assert len(loaded.skipped) == 1
     assert "example.com/bad" in loaded.skipped[0]
 
