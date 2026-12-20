@@ -396,7 +396,7 @@ def _go_sum_from_text(text: str, path: str) -> tuple[list[Package], list[str]]:
             continue
         module, version = parts[0], parts[1]
         if version.endswith("/go.mod"):
-            version = version[: -len("/go.mod")]
+            continue
         if parse_semver(version, allow_v_prefix=True) is None:
             skipped.append(f"{module} ({path}: non-SemVer version {version!r})")
             continue
