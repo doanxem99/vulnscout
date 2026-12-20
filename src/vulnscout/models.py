@@ -49,6 +49,7 @@ class Advisory:
     references: tuple[str, ...] = ()
     severity_label: str = ""
     package_ecosystem: str = "PyPI"
+    affected_versions: tuple[str, ...] = ()
 
     @property
     def severity(self) -> str:

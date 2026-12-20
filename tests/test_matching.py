@@ -38,6 +38,29 @@ def test_semver_matching_npm_and_go():
     assert parse_semver("1.2") is None
 
 
+def test_exact_versions_with_git_only_range_match(tmp_path: Path):
+    raw = {
+        "id": "AUDIT-EXACT-1",
+        "summary": "Exact-version advisory",
+        "affected": [
+            {
+                "package": {"ecosystem": "PyPI", "name": "demo"},
+                "versions": ["1.0.0"],
+                "ranges": [{"type": "GIT", "events": [{"introduced": "0"}]}],
+            }
+        ],
+    }
+    store = OSVStore(tmp_path / "exact.db")
+    store.init_db()
+    store.upsert_advisories_from_osv_batch(
+        [Package("demo", "1.0.0", "demo==1.0.0")], {"results": [{"vulns": [raw]}]}
+    )
+    affected = match_packages([Package("demo", "1.0.0", "demo==1.0.0")], store)
+    assert [finding.advisory.id for finding in affected] == ["AUDIT-EXACT-1"]
+    assert affected[0].advisory.fixed_version is None
+    assert match_packages([Package("demo", "2.0.0", "demo==2.0.0")], store) == []
+
+
 def test_match_crates_and_rubygems_advisories(tmp_path: Path):
     store = OSVStore(tmp_path / "extra.db")
     store.init_db()
