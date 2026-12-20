@@ -45,6 +45,19 @@ def test_load_dependencies_text_for_npm_go_and_requirements():
     assert junk.skipped
 
 
+def test_load_dependencies_text_requirements_reports_skipped_notes():
+    from vulnscout.sources import load_dependencies_text
+
+    loaded = load_dependencies_text(
+        "--extra-index-url https://example/simple\n"
+        "requests==2.25.0 --hash=sha256:abc\n"
+        "-e .\n",
+        "requirements.txt",
+    )
+    assert [(p.name, p.version) for p in loaded.packages] == [("requests", "2.25.0")]
+    assert any("-e ." in item for item in loaded.skipped)
+
+
 def test_load_dependencies_text_rejects_bad_npm_json():
     from vulnscout.sources import SourceError, load_dependencies_text
 

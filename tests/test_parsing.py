@@ -6,6 +6,7 @@ from vulnscout.parsing import (
     RequirementParseError,
     parse_requirements,
     parse_requirements_text,
+    parse_requirements_text_report,
 )
 
 
@@ -65,6 +66,35 @@ def test_parse_rejects_includes_when_not_allowed(tmp_path: Path):
     (tmp_path / "base.txt").write_text("requests==2.25.0\n", encoding="utf-8")
     with pytest.raises(RequirementParseError, match="not allowed"):
         parse_requirements_text("-r base.txt", tmp_path, allow_includes=False)
+
+
+def test_parses_hashes_continuations_and_skips_option_lines(tmp_path: Path):
+    content = (
+        "--index-url https://pypi.org/simple\n"
+        "requests==2.31.0 --hash=sha256:abc\n"
+        "urllib3==2.2.1 \\\n"
+        "    --hash=sha256:def\n"
+        "-e .\n"
+        "-c constraints.txt\n"
+        "click==8.1.7\n"
+    )
+    report = parse_requirements_text_report(content, tmp_path)
+    assert [(p.name, p.version) for p in report.packages] == [
+        ("requests", "2.31.0"),
+        ("urllib3", "2.2.1"),
+        ("click", "8.1.7"),
+    ]
+    assert any(item.startswith("-e .") and "editable or constraint line" in item for item in report.skipped)
+    assert any(
+        item.startswith("-c constraints.txt") and "editable or constraint line" in item
+        for item in report.skipped
+    )
+
+
+def test_logical_lines_preserve_start_line_number(tmp_path: Path):
+    content = "--no-index\nurllib3==2.2.1 \\\n    --hash=sha256:abc\n"
+    report = parse_requirements_text_report(content, tmp_path)
+    assert report.packages[0].version == "2.2.1"
 
 
 def test_parse_fixture_file():

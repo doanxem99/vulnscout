@@ -113,6 +113,26 @@ def test_api_scan_gate_fails_on_unsynced_package(tmp_path: Path):
     assert data["gate"]["not_checked"] == 1
 
 
+def test_api_scan_accepts_requirement_options_hashes_and_reports_editable(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    response = TestClient(app).post(
+        "/scan",
+        json={
+            "requirements_text": (
+                "--index-url https://pypi.org/simple\n"
+                "requests==2.25.0 --hash=sha256:abc \\\n"
+                "    --hash=sha256:def\n"
+                "-e .\n"
+            ),
+            "explain": False,
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["findings"]
+    assert any("-e ." in item for item in data["not_checked"])
+
+
 def test_api_rejects_invalid_requirements(tmp_path: Path):
     app, _ = _app(tmp_path)
     client = TestClient(app)
