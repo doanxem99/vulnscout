@@ -168,6 +168,7 @@ vulnscout scan -r Gemfile.lock                # Ruby gems
 vulnscout scan -r composer.lock               # PHP packages
 vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
+vulnscout scan -r requirements.txt --sarif findings.sarif  # GitHub code scanning
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
 vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
 vulnscout bench                               # accuracy, speed, cost, injection report
@@ -217,12 +218,15 @@ deterministic fallback that withholds output which cannot be verified.
 
 ```bash
 vulnscout scan -r requirements.txt --fail-on high \
-  --sbom vulnscout-sbom.cdx.json --spdx vulnscout-sbom.spdx
+  --sbom vulnscout-sbom.cdx.json --spdx vulnscout-sbom.spdx \
+  --sarif vulnscout.sarif
 ```
 
 Exit codes: `0` clean, `1` gate tripped, `2` usage, configuration, source or network error.
 Gate levels are `kev`, `critical`, `high`, `medium` and `any`; `high` includes critical.
-CycloneDX 1.5 JSON and SPDX 2.3 tag-value files are written even when the gate trips.
+CycloneDX 1.5 JSON, SPDX 2.3 tag-value and SARIF 2.1.0 files are written even when the gate
+trips. Upload the SARIF file with `github/codeql-action/upload-sarif` to show findings in
+GitHub code scanning.
 
 Documented risk can be ignored with `.vulnscout-ignore` in the project root, or
 `scan --ignore <path>`:

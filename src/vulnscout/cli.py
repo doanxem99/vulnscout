@@ -30,6 +30,7 @@ from vulnscout.pipeline import (
     ignored_finding_dict,
     scan_packages,
 )
+from vulnscout.sarif import sarif_json
 from vulnscout.sbom import cyclonedx_json, spdx_text
 from vulnscout.sources import (
     LoadedSource,
@@ -139,6 +140,17 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             print(f"Cannot write SBOM to {args.spdx}: {exc}", file=sys.stderr)
             return 2
         print(f"SPDX SBOM written to {args.spdx}", file=sys.stderr)
+    if args.sarif:
+        source_label = str(args.requirements) if args.requirements else "installed environment"
+        try:
+            Path(args.sarif).write_text(
+                json.dumps(sarif_json(result, __version__, source_label), indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"Cannot write SARIF to {args.sarif}: {exc}", file=sys.stderr)
+            return 2
+        print(f"SARIF written to {args.sarif}", file=sys.stderr)
 
     gate_status = 0
     if args.fail_on:
@@ -431,6 +443,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--sbom", help="write a CycloneDX 1.5 JSON SBOM to this path")
     scan.add_argument("--spdx", help="write an SPDX 2.3 tag-value SBOM to this path")
+    scan.add_argument("--sarif", help="write a SARIF 2.1.0 report to this path")
     scan.add_argument(
         "--ignore",
         help="JSON ignore file path (default: .vulnscout-ignore if present)",
