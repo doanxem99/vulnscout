@@ -40,3 +40,36 @@ def test_qualitative_severity_counts_when_cvss_missing():
     )
     b = _mk("other", "GHSA-2", kev=False, cvss=7.0, fix=None)
     assert [f.advisory.id for f in rank_findings([b, a])] == ["GHSA-1", "GHSA-2"]
+
+
+def test_rank_uses_epss_to_break_same_severity_and_reports_reason():
+    def finding(name: str, advisory_id: str, epss: float | None, percentile: float | None):
+        package = Package(name, "1.0.0", f"{name}==1.0.0")
+        advisory = Advisory(
+            advisory_id,
+            name,
+            "summary",
+            "details",
+            (),
+            7.5,
+            (),
+            "1.0.1",
+            (),
+            epss_score=epss,
+            epss_percentile=percentile,
+        )
+        return Finding(package=package, advisory=advisory)
+
+    low = finding("low", "GHSA-LOW", 0.1, 0.8)
+    high = finding("high", "GHSA-HIGH", 0.9, 0.99)
+    missing = finding("missing", "GHSA-MISSING", None, None)
+
+    ranked = rank_findings([low, high, missing])
+
+    assert [item.advisory.id for item in ranked] == [
+        "GHSA-HIGH",
+        "GHSA-LOW",
+        "GHSA-MISSING",
+    ]
+    assert any("EPSS 90.0%" in reason for reason in ranked[0].reasons)
+    assert "EPSS unavailable" in ranked[2].reasons

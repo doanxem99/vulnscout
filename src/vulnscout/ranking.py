@@ -14,6 +14,11 @@ def _severity_weight(finding: Finding) -> float:
     return _QUALITATIVE.get(finding.advisory.severity, -1.0)
 
 
+def _epss_weight(finding: Finding) -> float:
+    score = finding.advisory.epss_score
+    return score if score is not None else -1.0
+
+
 def _reasons(finding: Finding) -> tuple[str, ...]:
     advisory = finding.advisory
     reasons: list[str] = []
@@ -25,6 +30,11 @@ def _reasons(finding: Finding) -> tuple[str, ...]:
         reasons.append(f"Severity {advisory.severity} (no CVSS v3 score published)")
     else:
         reasons.append("No severity published by the source")
+    if advisory.epss_score is not None:
+        percentile = advisory.epss_percentile or 0.0
+        reasons.append(f"EPSS {advisory.epss_score:.1%} (percentile {percentile:.0%})")
+    else:
+        reasons.append("EPSS unavailable")
     if advisory.fixed_version:
         reasons.append(f"Fix available: {advisory.fixed_version}")
     else:
@@ -38,6 +48,7 @@ def rank_findings(findings: list[Finding]) -> list[Finding]:
         key=lambda f: (
             -int(f.in_kev),
             -_severity_weight(f),
+            -_epss_weight(f),
             -int(bool(f.advisory.fixed_version)),
             f.package.name,
             f.advisory.id,

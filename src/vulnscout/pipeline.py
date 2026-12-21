@@ -145,6 +145,8 @@ def advisory_dict(advisory: Advisory) -> dict:
         "summary": advisory.summary,
         "severity": advisory.severity,
         "cvss_score": advisory.cvss_score,
+        "epss_score": advisory.epss_score,
+        "epss_percentile": advisory.epss_percentile,
         "fixed_version": advisory.fixed_version,
         "references": list(advisory.references),
     }

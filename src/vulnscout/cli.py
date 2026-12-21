@@ -94,9 +94,17 @@ def _cmd_sync(args: argparse.Namespace) -> int:
         print(f"Synced {count} CISA KEV entries into {settings.db_path}")
         if store.last_kev_source:
             print(f"KEV source: {store.last_kev_source}")
-    if not args.requirements and not args.kev and not getattr(args, "installed", False):
+    if args.epss:
+        count = store.sync_epss()
+        print(f"Synced {count} EPSS scores into {settings.db_path}")
+    if (
+        not args.requirements
+        and not args.kev
+        and not args.epss
+        and not getattr(args, "installed", False)
+    ):
         print(
-            "Nothing to do: pass -r <dependency file> and/or --kev, or --installed",
+            "Nothing to do: pass -r <dependency file> and/or --kev/--epss, or --installed",
             file=sys.stderr,
         )
         return 2
@@ -244,6 +252,9 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         )
         if finding.package.resolved_from:
             print(f"    Version source: {finding.package.resolved_from}")
+        if finding.advisory.epss_score is not None:
+            percentile = finding.advisory.epss_percentile or 0.0
+            print(f"    EPSS: {finding.advisory.epss_score:.1%} (percentile {percentile:.0%})")
         print(f"    {finding.advisory.summary}")
         print(f"    Why: {'; '.join(finding.reasons)}")
         if result.explanations:
@@ -452,6 +463,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--installed", action="store_true", help="sync packages installed in this environment"
     )
     sync.add_argument("--kev", action="store_true", help="also download the CISA KEV list")
+    sync.add_argument("--epss", action="store_true", help="download EPSS scores for stored CVEs")
     sync.add_argument("--db", help="SQLite database path")
     sync.set_defaults(func=_cmd_sync)
 

@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from vulnscout.models import Package
-from vulnscout.osv_store import OSVStore, cvss_v3_base_score
+from vulnscout.osv_store import (
+    OSVStore,
+    advisory_from_osv,
+    cvss_v3_base_score,
+    cvss_v4_base_score,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PACKAGES = [
@@ -31,6 +36,98 @@ def test_cvss_v3_base_score():
     assert cvss_v3_base_score("CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H") == 7.8
     assert cvss_v3_base_score("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N") is None
     assert cvss_v3_base_score("CVSS:3.1/AV:X/AC:L") is None
+
+
+def test_cvss_v4_base_score():
+    assert (
+        cvss_v4_base_score(
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+        )
+        == 9.3
+    )
+    assert (
+        cvss_v4_base_score(
+            "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+        )
+        == 5.4
+    )
+    assert cvss_v4_base_score("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") is None
+    assert cvss_v4_base_score("CVSS:4.0/BAD") is None
+
+
+def test_advisory_from_osv_uses_cvss_v4_when_v3_missing():
+    raw = {
+        "id": "V4-1",
+        "summary": "v4 advisory",
+        "severity": [
+            {
+                "type": "CVSS_V4",
+                "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+            }
+        ],
+        "affected": [],
+    }
+    advisory = advisory_from_osv(raw, "demo")
+    assert advisory.cvss_score == 9.3
+
+
+def test_sync_epss_ingests_and_attaches_highest_alias_score(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+    raw = {
+        "id": "CVE-2023-32681",
+        "summary": "epss advisory",
+        "aliases": ["CVE-2021-23336"],
+        "affected": [
+            {
+                "package": {"ecosystem": "PyPI", "name": "requests"},
+                "ranges": [
+                    {"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}
+                ],
+            }
+        ],
+    }
+    store.upsert_advisories_from_osv_batch(
+        [Package("requests", "2.25.0", "requests==2.25.0")],
+        {"results": [{"vulns": [raw]}]},
+    )
+    before = store.get_advisories_for_package("requests")[0]
+    assert before.epss_score is None
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "cve": "CVE-2023-32681",
+                        "epss": "0.411250000",
+                        "percentile": "0.987310000",
+                        "date": "2026-12-21",
+                    },
+                    {
+                        "cve": "CVE-2021-23336",
+                        "epss": "0.029740000",
+                        "percentile": "0.879810000",
+                        "date": "2026-12-21",
+                    },
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        count = store.sync_epss(client=client)
+
+    assert count == 2
+    assert len(seen) == 1
+    assert seen[0].params["cve"] == "CVE-2021-23336,CVE-2023-32681"
+    after = store.get_advisories_for_package("requests")[0]
+    assert after.epss_score == 0.41125
+    assert after.epss_percentile == 0.98731
 
 
 def test_init_db_migrates_legacy_package_index(tmp_path: Path):

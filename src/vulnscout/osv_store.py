@@ -9,10 +9,13 @@ import tempfile
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+from cvss import CVSS4
+from cvss.exceptions import CVSS4Error
 from packaging.version import InvalidVersion, Version
 
 from vulnscout import __version__
@@ -23,6 +26,8 @@ OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
 OSV_BULK_BASE = "https://osv-vulnerabilities.storage.googleapis.com"
 OSV_BULK_ECOSYSTEMS = ("PyPI", "npm", "Go", "crates.io", "RubyGems", "Packagist")
+EPSS_API_URL = "https://api.first.org/data/v1/epss"
+EPSS_BATCH_LIMIT = 100
 USER_AGENT = f"VulnScout/{__version__} (local Python dependency scanner)"
 KEV_FALLBACK_URL = (
     "https://raw.githubusercontent.com/cisagov/kev-data/main/"
@@ -65,6 +70,16 @@ def cvss_v3_base_score(vector: str) -> float | None:
     return math.ceil(round(raw * 10, 6)) / 10
 
 
+def cvss_v4_base_score(vector: str) -> float | None:
+    """CVSS v4.0 base score; invalid or non-v4 vectors return None."""
+    if not vector.startswith("CVSS:4.0/"):
+        return None
+    try:
+        return float(CVSS4(vector).base_score)
+    except (CVSS4Error, ValueError):
+        return None
+
+
 def _ranges_from_events(events: list[dict]) -> list[AffectedRange]:
     ranges: list[AffectedRange] = []
     introduced: str | None = None
@@ -104,10 +119,18 @@ def advisory_from_osv(raw: dict, package_name: str, ecosystem: str = "PyPI") -> 
     if not summary:
         summary = next((ln.strip() for ln in details.splitlines() if ln.strip()), "")[:200]
     score = None
-    for item in raw.get("severity", []):
+    severity_items = raw.get("severity", [])
+    for item in severity_items:
         if item.get("type") == "CVSS_V3":
             score = cvss_v3_base_score(item.get("score", ""))
-            break
+            if score is not None:
+                break
+    if score is None:
+        for item in severity_items:
+            if item.get("type") == "CVSS_V4":
+                score = cvss_v4_base_score(item.get("score", ""))
+                if score is not None:
+                    break
     ranges: list[AffectedRange] = []
     versions: list[str] = []
     wanted = normalize_name(package_name, ecosystem)
@@ -183,6 +206,12 @@ class OSVStore:
                     cve_id TEXT PRIMARY KEY,
                     date_added TEXT,
                     raw_json TEXT
+                );
+                CREATE TABLE IF NOT EXISTS epss (
+                    cve_id TEXT PRIMARY KEY,
+                    score REAL NOT NULL,
+                    percentile REAL NOT NULL,
+                    updated_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS cache (
                     cache_key TEXT PRIMARY KEY,
@@ -622,6 +651,90 @@ class OSVStore:
                 client.close()
         raise httpx.HTTPError(f"KEV download failed from {candidates}: {last_error}")
 
+    def stored_cve_ids(self) -> list[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT raw_json FROM advisories").fetchall()
+        cves: set[str] = set()
+        for (raw_json,) in rows:
+            try:
+                raw = json.loads(raw_json)
+            except (TypeError, json.JSONDecodeError):
+                continue
+            values = [raw.get("id"), *(raw.get("aliases") or [])]
+            for value in values:
+                if isinstance(value, str) and value.startswith("CVE-"):
+                    cves.add(value)
+        return sorted(cves)
+
+    def sync_epss(
+        self,
+        client: httpx.Client | None = None,
+        cves: list[str] | None = None,
+        url: str = EPSS_API_URL,
+    ) -> int:
+        targets = sorted(
+            {
+                cve
+                for cve in (cves if cves is not None else self.stored_cve_ids())
+                if isinstance(cve, str) and cve.startswith("CVE-")
+            }
+        )
+        if not targets:
+            return 0
+        owned = client is None
+        client = client or httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT})
+        now = datetime.now(timezone.utc).isoformat()
+        total = 0
+        try:
+            with self._connect() as conn:
+                for start in range(0, len(targets), EPSS_BATCH_LIMIT):
+                    chunk = targets[start : start + EPSS_BATCH_LIMIT]
+                    response = client.get(url, params={"cve": ",".join(chunk)})
+                    response.raise_for_status()
+                    for item in response.json().get("data", []):
+                        cve_id = item.get("cve")
+                        if not isinstance(cve_id, str) or cve_id not in chunk:
+                            continue
+                        try:
+                            score = float(item["epss"])
+                            percentile = float(item["percentile"])
+                        except (KeyError, TypeError, ValueError):
+                            continue
+                        updated = item.get("date") or now
+                        conn.execute(
+                            "INSERT OR REPLACE INTO epss VALUES (?, ?, ?, ?)",
+                            (cve_id, score, percentile, updated),
+                        )
+                        total += 1
+        finally:
+            if owned:
+                client.close()
+        return total
+
+    @staticmethod
+    def _epss_scores(
+        conn: sqlite3.Connection, advisories: list[Advisory]
+    ) -> dict[str, tuple[float, float]]:
+        cves = sorted(
+            {
+                cve
+                for advisory in advisories
+                for cve in (advisory.id, *advisory.aliases)
+                if cve.startswith("CVE-")
+            }
+        )
+        scores: dict[str, tuple[float, float]] = {}
+        for start in range(0, len(cves), 400):
+            chunk = cves[start : start + 400]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"SELECT cve_id, score, percentile FROM epss WHERE cve_id IN ({placeholders})",
+                chunk,
+            ).fetchall()
+            for cve_id, score, percentile in rows:
+                scores[cve_id] = (float(score), float(percentile))
+        return scores
+
     def get_advisories_for_packages(
         self, packages: list[Package]
     ) -> dict[tuple[str, str], list[Advisory]]:
@@ -636,6 +749,7 @@ class OSVStore:
         if not keys:
             return result
         seen: dict[tuple[str, str], set[str]] = {key: set() for key in keys}
+        pending: list[tuple[tuple[str, str], Advisory]] = []
         with self._connect() as conn:
             for start in range(0, len(keys), 400):
                 chunk = keys[start : start + 400]
@@ -657,7 +771,19 @@ class OSVStore:
                     if not advisory.affected_ranges and not advisory.affected_versions:
                         continue
                     seen[key].add(raw["id"])
-                    result[key].append(advisory)
+                    pending.append((key, advisory))
+            epss = self._epss_scores(conn, [advisory for _, advisory in pending])
+        for key, advisory in pending:
+            all_cves = (advisory.id, *advisory.aliases)
+            scores = [epss[cve] for cve in all_cves if cve in epss]
+            if scores:
+                score, percentile = max(scores)
+                advisory = replace(
+                    advisory,
+                    epss_score=score,
+                    epss_percentile=percentile,
+                )
+            result[key].append(advisory)
         return result
 
     def get_advisories_for_package(
