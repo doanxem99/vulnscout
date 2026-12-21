@@ -69,6 +69,16 @@ def test_cyclonedx_vulnerabilities_link_to_components():
     assert "vulnscout:resolved_from" not in json.dumps(spark)
 
 
+def test_cyclonedx_component_carries_resolved_from_property():
+    document = cyclonedx_json(_result(), "0.3.0")
+    components = {component["name"]: component for component in document["components"]}
+    assert components["anyio"]["properties"] == [
+        {"name": "vulnscout:resolved_from", "value": "installed environment"}
+    ]
+    assert "properties" not in components["requests"]
+    assert "properties" not in components["pyspark"]
+
+
 def test_cyclonedx_without_findings_is_still_valid():
     document = cyclonedx_json(
         ScanResult([Package("anyio", "4.16.0", "anyio==4.16.0")], [], [], ["anyio"]),
@@ -177,8 +187,47 @@ def test_spdx_document_headers_and_packages():
 def test_spdx_records_vulnerabilities_per_package():
     text = spdx_text(_result(), "0.3.0")
     lines = [line for line in text.splitlines() if line.startswith("PackageComment:")]
-    assert len(lines) == 2
+    assert len(lines) == 3
     joined = "\n".join(lines)
     assert "GHSA-j8r2-6x86-q33q (medium)" in joined
     assert "GHSA-4x9r-j582-cgr8 (high, KEV)" in joined
+    assert "Version source: installed environment" in joined
     assert text.count("Relationship: SPDXRef-DOCUMENT DESCRIBES") == 3
+
+
+def test_spdx_package_comment_includes_resolved_from():
+    text = spdx_text(_result(), "0.3.0")
+    sections = text.split("\n\n")
+    anyio_section = next(section for section in sections if "PackageName: anyio" in section)
+    assert "PackageComment: Version source: installed environment" in anyio_section
+    requests_section = next(section for section in sections if "PackageName: requests" in section)
+    assert "Version source:" not in requests_section
+
+
+def test_spdx_combines_vulnerability_and_resolved_from_comment():
+    package = Package("requests", "2.25.0", "requests>=2", resolved_from="installed environment")
+    advisory = Advisory(
+        "GHSA-test",
+        "requests",
+        "summary",
+        "details",
+        (),
+        8.0,
+        (AffectedRange("0", "2.31.0"),),
+        "2.31.0",
+    )
+    result = ScanResult(
+        packages=[package],
+        findings=[Finding(package=package, advisory=advisory)],
+        explanations=[],
+        no_match=[],
+    )
+    comments = [
+        line
+        for line in spdx_text(result, "0.9.7").splitlines()
+        if line.startswith("PackageComment:")
+    ]
+    assert comments == [
+        "PackageComment: Known vulnerabilities: GHSA-test (high); "
+        "Version source: installed environment"
+    ]

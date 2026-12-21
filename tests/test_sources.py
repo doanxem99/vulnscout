@@ -336,6 +336,15 @@ def test_requirements_file_resolves_unpinned_from_environment():
     assert by_name["urllib3"].resolved_from == INSTALLED_ENV
 
 
+def test_requirements_range_uses_installed_version_above_lower_bound():
+    from vulnscout.sources import load_dependencies_text
+
+    loaded = load_dependencies_text("urllib3>=1.26\n", resolver=fake({"urllib3": "2.2.0"}))
+    assert [(p.name, p.version, p.resolved_from) for p in loaded.packages] == [
+        ("urllib3", "2.2.0", INSTALLED_ENV)
+    ]
+
+
 def test_missing_file_is_a_source_error(tmp_path: Path):
     with pytest.raises(SourceError, match="not found"):
         load_dependencies(tmp_path / "missing.txt")

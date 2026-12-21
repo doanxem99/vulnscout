@@ -53,16 +53,20 @@ def _unique_packages(result: ScanResult) -> list[Package]:
 
 
 def cyclonedx_json(result: ScanResult, tool_version: str) -> dict:
-    components = [
-        {
+    components = []
+    for package in _unique_packages(result):
+        component = {
             "type": "library",
             "bom-ref": _purl(package),
             "name": package.name,
             "version": package.version,
             "purl": _purl(package),
         }
-        for package in _unique_packages(result)
-    ]
+        if package.resolved_from:
+            component["properties"] = [
+                {"name": "vulnscout:resolved_from", "value": package.resolved_from}
+            ]
+        components.append(component)
     vulnerabilities = []
     for finding in result.findings:
         advisory = finding.advisory
@@ -163,15 +167,18 @@ def spdx_text(result: ScanResult, tool_version: str) -> str:
             "PackageCopyrightText: NOASSERTION",
             f"ExternalRef: PACKAGE-MANAGER purl {_purl(package)}",
         ]
-        findings = findings_by_component.get(
-            (package.ecosystem, package.name, package.version), []
-        )
+        findings = findings_by_component.get((package.ecosystem, package.name, package.version), [])
+        comment_parts = []
         if findings:
             described = ", ".join(
                 f"{finding.advisory.id} "
                 f"({finding.advisory.severity}{', KEV' if finding.in_kev else ''})"
                 for finding in findings
             )
-            lines.append(f"PackageComment: Known vulnerabilities: {described}")
+            comment_parts.append(f"Known vulnerabilities: {described}")
+        if package.resolved_from:
+            comment_parts.append(f"Version source: {package.resolved_from}")
+        if comment_parts:
+            lines.append(f"PackageComment: {'; '.join(comment_parts)}")
         lines.append(f"Relationship: SPDXRef-DOCUMENT DESCRIBES {identifier}")
     return "\n".join(lines) + "\n"
