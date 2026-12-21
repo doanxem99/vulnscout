@@ -286,6 +286,99 @@ def test_cli_unwritable_sarif_exits_2(tmp_path: Path, capsys):
     assert "Cannot write SARIF" in capsys.readouterr().err
 
 
+def test_cli_baseline_gates_only_new_findings(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    base_req = tmp_path / "base-requirements.txt"
+    base_req.write_text("requests==2.25.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(base_req), "--db", str(db), "--no-llm", "--json"]) == 0
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(capsys.readouterr().out, encoding="utf-8")
+
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\npyspark==2.4.0\n", encoding="utf-8")
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--fail-on",
+            "kev",
+            "--baseline",
+            str(baseline),
+            "--json",
+        ]
+    )
+
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert any(
+        finding["advisory"]["id"] == "GHSA-4x9r-j582-cgr8"
+        for finding in payload["new_findings"]
+    )
+    assert any(
+        finding["advisory"]["id"] == "GHSA-j8r2-6x86-q33q"
+        for finding in payload["existing_findings"]
+    )
+
+
+def test_cli_baseline_existing_debt_passes_gate_and_prints_separately(
+    tmp_path: Path, capsys
+):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\npyspark==2.4.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--json"]) == 0
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(capsys.readouterr().out, encoding="utf-8")
+
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--fail-on",
+            "kev",
+            "--baseline",
+            str(baseline),
+        ]
+    )
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "Existing findings (baseline)" in out
+    assert "GHSA-4x9r-j582-cgr8" in out
+
+
+def test_cli_invalid_baseline_exits_2(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text("{bad", encoding="utf-8")
+
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--baseline",
+            str(baseline),
+        ]
+    )
+
+    assert code == 2
+    assert "Baseline error" in capsys.readouterr().err
+
+
 def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
     assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 2
     assert "Source error" in capsys.readouterr().err

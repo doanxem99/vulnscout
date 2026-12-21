@@ -170,6 +170,7 @@ vulnscout scan --installed                    # what is actually installed here
 vulnscout scan -r requirements.txt --json     # machine-readable output
 vulnscout scan -r requirements.txt --sarif findings.sarif  # GitHub code scanning
 vulnscout scan -r requirements.txt --no-llm   # matching and ranking only
+vulnscout scan -r requirements.txt --fail-on high --baseline main-scan.json  # gate only new findings
 vulnscout ask -r requirements.txt -q "which of these affect file uploads?"
 vulnscout bench                               # accuracy, speed, cost, injection report
 vulnscout bench --cases examples/matching_cases.json   # bench against hand labels
@@ -247,6 +248,18 @@ Documented risk can be ignored with `.vulnscout-ignore` in the project root, or
 `advisory` and `reason` are required; `package` and `expires` are optional. Expired rules
 stop applying automatically. Ignored findings are printed and exported separately and do
 not trip `--fail-on`.
+
+For incremental PR gates, generate a baseline JSON report from the target branch and pass
+it to `--baseline`:
+
+```bash
+vulnscout scan -r requirements.txt --json > main-scan.json
+vulnscout scan -r requirements.txt --fail-on high --baseline main-scan.json
+```
+
+With `--baseline`, `--fail-on` checks only findings absent from the baseline; existing debt
+is listed separately under `Existing findings (baseline)` and JSON adds `new_findings` and
+`existing_findings`.
 
 A reusable workflow runs the same thing on push and pull request, uploads the SBOM,
 writes a job summary and comments on the PR:

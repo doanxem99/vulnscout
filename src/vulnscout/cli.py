@@ -9,10 +9,12 @@ import sqlite3
 import sys
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import httpx
 
 from vulnscout import __version__
+from vulnscout.baseline import BaselineError, load_baseline_file, partition_findings
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
@@ -152,9 +154,17 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             return 2
         print(f"SARIF written to {args.sarif}", file=sys.stderr)
 
+    baseline = None
+    if args.baseline:
+        baseline = load_baseline_file(Path(args.baseline))
+    if baseline is not None:
+        new_findings, existing_findings = partition_findings(result.findings, baseline)
+    else:
+        new_findings, existing_findings = result.findings, []
+
     gate_status = 0
     if args.fail_on:
-        failures = gate_failures(result.findings, args.fail_on)
+        failures = gate_failures(new_findings, args.fail_on)
         if failures:
             unknown = sum(
                 1 for finding in failures if finding.advisory.severity == "unknown"
@@ -162,8 +172,9 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             detail = (
                 f" ({unknown} unknown severity)" if unknown else ""
             )
+            label = "new finding(s)" if baseline is not None else "finding(s)"
             print(
-                f"Gate: {len(failures)} finding(s) at or above '{args.fail_on}'{detail}",
+                f"Gate: {len(failures)} {label} at or above '{args.fail_on}'{detail}",
                 file=sys.stderr,
             )
             gate_status = 1
@@ -176,6 +187,10 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     args.gate_status = gate_status
 
     if args.json:
+        def explanation_for(finding: Any) -> Any:
+            index = finding.rank - 1
+            return result.explanations[index] if 0 <= index < len(result.explanations) else None
+
         payload = {
             "packages": [
                 {
@@ -189,16 +204,22 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             "no_match": result.no_match,
             "not_checked": list(source.skipped) + list(result.not_checked),
             "findings": [
-                finding_dict(
-                    finding,
-                    result.explanations[index] if index < len(result.explanations) else None,
-                )
-                for index, finding in enumerate(result.findings)
+                finding_dict(finding, explanation_for(finding))
+                for finding in result.findings
             ],
             "ignored_findings": [ignored_finding_dict(item) for item in result.ignored_findings],
             "explanations": [explanation_dict(item) for item in result.explanations],
             "limits_notice": LIMITS_NOTICE,
         }
+        if baseline is not None:
+            payload["new_findings"] = [
+                finding_dict(finding, explanation_for(finding))
+                for finding in new_findings
+            ]
+            payload["existing_findings"] = [
+                finding_dict(finding, explanation_for(finding))
+                for finding in existing_findings
+            ]
         print(json.dumps(payload, indent=2))
         return gate_status
 
@@ -209,9 +230,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     )
     if result.ignored_findings:
         summary += f", {len(result.ignored_findings)} ignored"
+    if baseline is not None:
+        summary += f" ({len(new_findings)} new, {len(existing_findings)} existing)"
     print(summary)
     print()
-    for finding in result.findings:
+    for finding in new_findings:
         stamps = [finding.advisory.severity.upper()]
         if finding.in_kev:
             stamps.append("KNOWN EXPLOITED")
@@ -241,6 +264,19 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         source = f"https://osv.dev/vulnerability/{finding.advisory.id}"
         print(f"    Source: {source}")
         print()
+    if baseline is not None and existing_findings:
+        print(f"Existing findings (baseline): {len(existing_findings)}")
+        for finding in existing_findings:
+            stamps = ["EXISTING", finding.advisory.severity.upper()]
+            if finding.in_kev:
+                stamps.append("KNOWN EXPLOITED")
+            print(
+                f"{finding.rank:02d}  {finding.package.name} {finding.package.version}  "
+                f"{finding.advisory.id}  [{' / '.join(stamps)}]"
+            )
+            print(f"    {finding.advisory.summary}")
+            print(f"    Source: https://osv.dev/vulnerability/{finding.advisory.id}")
+            print()
     if result.ignored_findings:
         print(f"Ignored findings: {len(result.ignored_findings)}")
         for item in result.ignored_findings:
@@ -445,6 +481,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--spdx", help="write an SPDX 2.3 tag-value SBOM to this path")
     scan.add_argument("--sarif", help="write a SARIF 2.1.0 report to this path")
     scan.add_argument(
+        "--baseline",
+        help="previous scan --json report; gate only findings not present in it",
+    )
+    scan.add_argument(
         "--ignore",
         help="JSON ignore file path (default: .vulnscout-ignore if present)",
     )
@@ -510,6 +550,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except IgnoreError as exc:
         print(f"Ignore error: {exc}", file=sys.stderr)
+        return 2
+    except BaselineError as exc:
+        print(f"Baseline error: {exc}", file=sys.stderr)
         return 2
     except ValueError as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
