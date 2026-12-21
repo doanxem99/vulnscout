@@ -41,7 +41,7 @@ def _online_notice(settings: Settings) -> str:
     return (
         "Online mode sends the question, package names and versions, and matched advisories to "
         f"the {online_provider_label(settings)} at {settings.online_base_url} for model calls; "
-        "vulnscout sync separately sends package names and versions to api.osv.dev."
+        "vulnscout sync downloads public OSV ecosystem archives without sending your dependency list."
     )
 
 
@@ -78,9 +78,12 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     if args.requirements or getattr(args, "installed", False):
         source = _source_from_args(args)
         _warn_skipped(source)
-        packages = source.packages
-        total = store.sync_packages(packages)
-        print(f"Synced {total} advisories for {len(packages)} packages into {settings.db_path}")
+        ecosystems = list(dict.fromkeys(p.ecosystem for p in source.packages))
+        total = store.sync_ecosystems(ecosystems)
+        print(
+            f"Synced {total} advisories for {len(ecosystems)} ecosystem(s) "
+            f"into {settings.db_path}"
+        )
     if args.kev:
         count = store.sync_kev(url=settings.kev_url)
         print(f"Synced {count} CISA KEV entries into {settings.db_path}")

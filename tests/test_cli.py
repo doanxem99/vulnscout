@@ -344,6 +344,29 @@ def test_cli_scans_composer_lock(tmp_path: Path, capsys):
     assert any(f["ecosystem"] == "Packagist" for f in payload["findings"])
 
 
+def test_cli_sync_uses_bulk_ecosystems(tmp_path: Path, monkeypatch, capsys):
+    from vulnscout import cli
+
+    seen = {}
+
+    def fake_sync(self, ecosystems, client=None):
+        seen["ecosystems"] = ecosystems
+        return 7
+
+    def fail_querybatch(self, packages, client=None):
+        raise AssertionError("sync_packages should not be used by CLI sync")
+
+    monkeypatch.setattr(cli.OSVStore, "sync_ecosystems", fake_sync)
+    monkeypatch.setattr(cli.OSVStore, "sync_packages", fail_querybatch)
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\npyspark==2.4.0\n", encoding="utf-8")
+    assert main(["sync", "-r", str(req), "--db", str(tmp_path / "bulk.db")]) == 0
+    assert seen["ecosystems"] == ["PyPI"]
+    out = capsys.readouterr().out
+    assert "Synced 7 advisories" in out
+    assert "1 ecosystem" in out
+
+
 def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert main(["sync", "--db", str(tmp_path / "x.db")]) == 2
     assert "Nothing to do" in capsys.readouterr().err
