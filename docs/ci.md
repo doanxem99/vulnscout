@@ -53,6 +53,20 @@ Put documented risk acceptance in `.vulnscout-ignore` in the project root, or pa
 `expires` uses `YYYY-MM-DD` and stops applying after that date. Ignored findings are
 reported separately in human and JSON output and do not trip `--fail-on`.
 
+## Baseline / only-new-findings mode
+
+Generate a JSON report from the target branch, then gate only new findings:
+
+```bash
+vulnscout scan -r requirements.txt --json > main-scan.json
+vulnscout scan -r requirements.txt --fail-on high --baseline main-scan.json
+```
+
+A finding matches the baseline when its ecosystem, package, version and advisory ID match.
+Existing debt is printed under `Existing findings (baseline)` and added to JSON as
+`existing_findings`; `new_findings` lists findings that can fail the gate. Unsynced packages
+still fail the gate.
+
 ## Reusable workflow
 
 ```yaml
