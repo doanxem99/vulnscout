@@ -61,11 +61,137 @@ def test_api_health_and_dashboard(tmp_path: Path):
     assert health["data_updated_at"]
     assert health["online_opt_in"] is False
     assert health["online_provider"] == "DeepSeek API"
+    assert health["synced_ecosystems"] == []
+    assert health["kev_count"] == 0
     page = client.get("/")
     assert page.status_code == 200
     assert "VulnScout" in page.text
     assert "configured provider" in page.text
     assert "known exploited" in page.text
+
+
+def test_api_sync_refreshes_osv_and_kev(tmp_path: Path, monkeypatch):
+    app, store = _app(tmp_path)
+    calls = {}
+
+    def fake_sync_ecosystems(ecosystems, client=None):
+        calls["ecosystems"] = ecosystems
+        return 7
+
+    def fake_sync_kev(client=None, url=None):
+        calls["kev"] = True
+        return 2
+
+    monkeypatch.setattr(store, "sync_ecosystems", fake_sync_ecosystems)
+    monkeypatch.setattr(store, "sync_kev", fake_sync_kev)
+    response = TestClient(app).post(
+        "/sync",
+        json={"requirements_text": "requests==2.25.0\n", "allow_network": True},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["ecosystems"] == ["PyPI"]
+    assert data["advisories"] == 7
+    assert data["kev"] == 2
+    assert calls == {"ecosystems": ["PyPI"], "kev": True}
+    assert "public OSV" in data["notice"]
+
+
+def test_api_sync_requires_explicit_network_opt_in(tmp_path: Path):
+    app, _ = _app(tmp_path)
+    response = TestClient(app).post("/sync", json={})
+    assert response.status_code == 400
+    assert "allow_network=true" in response.json()["detail"]
+
+
+def test_api_sync_uses_filename_for_ecosystems(tmp_path: Path, monkeypatch):
+    app, store = _app(tmp_path)
+    seen = []
+    monkeypatch.setattr(
+        store,
+        "sync_ecosystems",
+        lambda ecosystems, client=None: seen.append(ecosystems) or 1,
+    )
+    monkeypatch.setattr(store, "sync_kev", lambda client=None, url=None: 0)
+    lock = json.loads(
+        (FIXTURES / "sources" / "package-lock.v3.json").read_text(encoding="utf-8")
+    )
+    response = TestClient(app).post(
+        "/sync",
+        json={
+            "requirements_text": json.dumps(lock),
+            "filename": "package-lock.json",
+            "kev": False,
+            "allow_network": True,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["ecosystems"] == ["npm"]
+    assert seen == [["npm"]]
+
+
+def test_api_sync_defaults_to_pypi_and_rejects_bad_input(tmp_path: Path, monkeypatch):
+    app, store = _app(tmp_path)
+    seen = []
+    monkeypatch.setattr(
+        store,
+        "sync_ecosystems",
+        lambda ecosystems, client=None: seen.append(ecosystems) or 0,
+    )
+    monkeypatch.setattr(store, "sync_kev", lambda client=None, url=None: 0)
+    client = TestClient(app)
+    assert client.post("/sync", json={"allow_network": True}).status_code == 200
+    assert seen == [["PyPI"]]
+    bad = client.post(
+        "/sync", json={"requirements_text": "flask<4.0", "allow_network": True}
+    )
+    assert bad.status_code == 400
+    assert "unsupported operator" in bad.json()["detail"]
+
+
+def test_api_sync_network_failure_returns_502(tmp_path: Path, monkeypatch):
+    import httpx
+
+    app, store = _app(tmp_path)
+
+    def fail(ecosystems, client=None):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(store, "sync_ecosystems", fail)
+    response = TestClient(app).post("/sync", json={"allow_network": True})
+    assert response.status_code == 502
+    assert "Sync failed" in response.json()["detail"]
+
+
+def test_api_sync_rejects_concurrent_sync(tmp_path: Path, monkeypatch):
+    import threading
+
+    app, store = _app(tmp_path)
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow(ecosystems, client=None):
+        entered.set()
+        release.wait(5)
+        return 0
+
+    monkeypatch.setattr(store, "sync_ecosystems", slow)
+    monkeypatch.setattr(store, "sync_kev", lambda client=None, url=None: 0)
+    client = TestClient(app)
+    first = {}
+
+    def run_first():
+        first["response"] = client.post("/sync", json={"allow_network": True})
+
+    thread = threading.Thread(target=run_first)
+    thread.start()
+    assert entered.wait(5)
+    second = client.post("/sync", json={"allow_network": True})
+    release.set()
+    thread.join(5)
+    assert second.status_code == 409
+    assert first["response"].status_code == 200
 
 
 def test_api_scan_returns_ranked_findings_with_explanations(tmp_path: Path):

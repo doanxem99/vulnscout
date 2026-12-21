@@ -195,8 +195,13 @@ vulnscout mode local                          # back to offline
   returns a cited answer.
 - `POST /sbom` takes the same text plus `{"format": "cyclonedx" | "spdx"}` and returns the
   document. It matches and ranks only and never calls a model.
-- `GET /` serves the dashboard, which has a file picker, the gate selector, and SBOM
-  download buttons.
+- `POST /sync` takes optional `requirements_text` and `filename`, plus `kev` (default true)
+  and `allow_network` (must be true to confirm the public download). It refreshes the
+  relevant public OSV ecosystem archives and CISA KEV list. It returns counts and the new
+  `data_updated_at`; it never sends the dependency list to a model. Concurrent syncs return
+  409 and network failures return 502.
+- `GET /` serves the dashboard, which has a file picker, the gate selector, SBOM
+  download buttons, and an `Advisory data` refresh control.
 
 Online mode returns HTTP 400 unless the request opts in and an API key is configured.
 
@@ -293,7 +298,8 @@ A prebuilt image is published to GHCR on release tags:
 `docker pull ghcr.io/doanxem99/vulnscout:latest`.
 
 The container serves the dashboard on `127.0.0.1:8000` and keeps the SQLite database in
-`./data`. The API has no authentication: it binds to loopback on purpose. To expose it on a
+`./data`. Use `Refresh data` in the rail to download public OSV/KEV updates without
+dropping to the CLI. The API has no authentication: it binds to loopback on purpose. To expose it on a
 network, put it behind an authenticating reverse proxy and change the compose port binding.
 A commented `ollama` service is provided; point `VULNSCOUT_LOCAL_BASE_URL` at it to run the
 model next to the app.

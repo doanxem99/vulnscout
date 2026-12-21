@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
@@ -14,7 +16,7 @@ from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
 from vulnscout.llm.client import LLMClient
 from vulnscout.matching import match_packages
-from vulnscout.osv_store import OSVStore
+from vulnscout.osv_store import OSV_BULK_ECOSYSTEMS, OSVStore
 from vulnscout.parsing import RequirementParseError
 from vulnscout.pipeline import (
     LIMITS_NOTICE,
@@ -66,6 +68,13 @@ class SbomRequest(BaseModel):
     requirements_text: str = Field(max_length=MAX_REQUIREMENTS_CHARS)
     filename: str | None = None
     format: Literal["cyclonedx", "spdx"] = "cyclonedx"
+
+
+class SyncRequest(BaseModel):
+    requirements_text: str = Field(default="", max_length=MAX_REQUIREMENTS_CHARS)
+    filename: str | None = None
+    kev: bool = True
+    allow_network: bool = False
 
 
 def _request_settings(base: Settings, mode: str | None) -> Settings:
@@ -132,6 +141,7 @@ def create_app(
     app.state.store = store
     app.state.llm_client = llm_client
     dashboard_html = DASHBOARD.read_text(encoding="utf-8")
+    sync_lock = threading.Lock()
 
     @app.middleware("http")
     async def reject_oversized_body(request, call_next):
@@ -152,7 +162,58 @@ def create_app(
             "online_provider": online_provider_label(settings),
             "online_model": settings.online_model,
             "data_updated_at": store.latest_update(),
+            "synced_ecosystems": store.synced_ecosystems(),
+            "kev_count": len(store.kev_ids()),
         }
+
+    @app.post("/sync")
+    def sync(request: SyncRequest) -> dict:
+        if not request.allow_network:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Sync downloads public OSV/KEV data; set allow_network=true to confirm "
+                    "the network request."
+                ),
+            )
+        if not sync_lock.acquire(blocking=False):
+            raise HTTPException(status_code=409, detail="A data sync is already running.")
+        try:
+            ecosystems = ["PyPI"]
+            if request.requirements_text.strip():
+                try:
+                    source = _source_for(request.requirements_text, request.filename)
+                except (RequirementParseError, SourceError) as exc:
+                    raise HTTPException(status_code=400, detail=_client_error(exc)) from exc
+                ecosystems = list(
+                    dict.fromkeys(package.ecosystem for package in source.packages)
+                ) or ["PyPI"]
+            unsupported = [
+                ecosystem for ecosystem in ecosystems if ecosystem not in OSV_BULK_ECOSYSTEMS
+            ]
+            if unsupported:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unsupported ecosystem for sync: {', '.join(unsupported)}",
+                )
+            try:
+                advisories = store.sync_ecosystems(ecosystems)
+                kev = store.sync_kev() if request.kev else 0
+            except httpx.HTTPError as exc:
+                raise HTTPException(status_code=502, detail=f"Sync failed: {exc}") from exc
+            return {
+                "status": "ok",
+                "ecosystems": ecosystems,
+                "advisories": advisories,
+                "kev": kev,
+                "data_updated_at": store.latest_update(),
+                "notice": (
+                    "Downloaded public OSV ecosystem archives and CISA KEV; "
+                    "no dependency data was sent."
+                ),
+            }
+        finally:
+            sync_lock.release()
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard() -> HTMLResponse:

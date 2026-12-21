@@ -807,6 +807,13 @@ class OSVStore:
             row = conn.execute("SELECT MAX(updated_at) FROM advisories").fetchone()
         return row[0] if row else None
 
+    def synced_ecosystems(self) -> list[str]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT ecosystem FROM synced_ecosystems ORDER BY ecosystem"
+            ).fetchall()
+        return [row[0] for row in rows]
+
     def kev_ids(self) -> set[str]:
         with self._connect() as conn:
             return {row[0] for row in conn.execute("SELECT cve_id FROM kev")}
