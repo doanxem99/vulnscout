@@ -16,6 +16,7 @@ from vulnscout import __version__
 from vulnscout.bench import run_benchmarks
 from vulnscout.cache import ResponseCache
 from vulnscout.config import Settings, load_settings, online_provider_label
+from vulnscout.ignores import IgnoreError, load_ignore_file
 from vulnscout.llm.client import LLMClient, LLMError, OnlineOptInRequiredError
 from vulnscout.osv_store import OSVStore
 from vulnscout.parsing import RequirementParseError
@@ -26,6 +27,7 @@ from vulnscout.pipeline import (
     explanation_dict,
     finding_dict,
     gate_failures,
+    ignored_finding_dict,
     scan_packages,
 )
 from vulnscout.sbom import cyclonedx_json, spdx_text
@@ -105,6 +107,10 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         settings = replace(settings, compression_level=args.compression)
     source = _source_from_args(args)
     _warn_skipped(source)
+    ignore_path = Path(args.ignore) if args.ignore else Path(".vulnscout-ignore")
+    ignore_rules = []
+    if args.ignore or ignore_path.is_file():
+        ignore_rules = load_ignore_file(ignore_path)
     result = scan_packages(
         source.packages,
         store,
@@ -112,6 +118,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         cache=None if args.no_llm else ResponseCache(settings.db_path),
         compression_level=settings.compression_level,
         explain=not args.no_llm,
+        ignore_rules=ignore_rules,
     )
     for item in result.not_checked:
         print(f"Not checked: {item}", file=sys.stderr)
@@ -176,6 +183,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
                 )
                 for index, finding in enumerate(result.findings)
             ],
+            "ignored_findings": [ignored_finding_dict(item) for item in result.ignored_findings],
             "explanations": [explanation_dict(item) for item in result.explanations],
             "limits_notice": LIMITS_NOTICE,
         }
@@ -183,10 +191,13 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         return gate_status
 
     exploited = sum(1 for finding in result.findings if finding.in_kev)
-    print(
+    summary = (
         f"VulnScout: {len(result.packages)} packages, {len(result.findings)} findings, "
         f"{exploited} known exploited"
     )
+    if result.ignored_findings:
+        summary += f", {len(result.ignored_findings)} ignored"
+    print(summary)
     print()
     for finding in result.findings:
         stamps = [finding.advisory.severity.upper()]
@@ -218,6 +229,21 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         source = f"https://osv.dev/vulnerability/{finding.advisory.id}"
         print(f"    Source: {source}")
         print()
+    if result.ignored_findings:
+        print(f"Ignored findings: {len(result.ignored_findings)}")
+        for item in result.ignored_findings:
+            finding = item.finding
+            stamps = ["IGNORED", finding.advisory.severity.upper()]
+            print(
+                f"{finding.rank:02d}  {finding.package.name} {finding.package.version}  "
+                f"{finding.advisory.id}  [{' / '.join(stamps)}]"
+            )
+            print(f"    Reason: {item.rule.reason}")
+            if item.rule.package:
+                print(f"    Scope: {item.rule.package}")
+            if item.rule.expires:
+                print(f"    Expires: {item.rule.expires.isoformat()}")
+            print()
     if result.no_match:
         seen = set()
         details = []
@@ -405,6 +431,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--sbom", help="write a CycloneDX 1.5 JSON SBOM to this path")
     scan.add_argument("--spdx", help="write an SPDX 2.3 tag-value SBOM to this path")
+    scan.add_argument(
+        "--ignore",
+        help="JSON ignore file path (default: .vulnscout-ignore if present)",
+    )
     scan.set_defaults(func=_cmd_scan)
 
     ask = sub.add_parser("ask", help="Ask a follow-up question about scan findings.")
@@ -464,6 +494,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except OnlineOptInRequiredError as exc:
         print(str(exc), file=sys.stderr)
+        return 2
+    except IgnoreError as exc:
+        print(f"Ignore error: {exc}", file=sys.stderr)
         return 2
     except ValueError as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)

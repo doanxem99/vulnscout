@@ -224,6 +224,26 @@ Exit codes: `0` clean, `1` gate tripped, `2` usage, configuration, source or net
 Gate levels are `kev`, `critical`, `high`, `medium` and `any`; `high` includes critical.
 CycloneDX 1.5 JSON and SPDX 2.3 tag-value files are written even when the gate trips.
 
+Documented risk can be ignored with `.vulnscout-ignore` in the project root, or
+`scan --ignore <path>`:
+
+```json
+{
+  "ignores": [
+    {
+      "advisory": "GHSA-j8r2-6x86-q33q",
+      "package": "requests",
+      "reason": "Accepted risk: proxy not used in production",
+      "expires": "2027-01-31"
+    }
+  ]
+}
+```
+
+`advisory` and `reason` are required; `package` and `expires` are optional. Expired rules
+stop applying automatically. Ignored findings are printed and exported separately and do
+not trip `--fail-on`.
+
 A reusable workflow runs the same thing on push and pull request, uploads the SBOM,
 writes a job summary and comments on the PR:
 

@@ -29,6 +29,28 @@ Levels: `kev` (only advisories in the CISA KEV list), `critical`, `high`, `mediu
 SBOM files are written even when the gate fails, so the artifacts are available for the
 failing run. CycloneDX is JSON 1.5; SPDX is tag-value 2.3.
 
+## Ignore file
+
+Put documented risk acceptance in `.vulnscout-ignore` in the project root, or pass
+`scan --ignore <path>`:
+
+```json
+{
+  "ignores": [
+    {
+      "advisory": "GHSA-j8r2-6x86-q33q",
+      "package": "requests",
+      "reason": "Accepted risk: proxy not used in production",
+      "expires": "2027-01-31"
+    }
+  ]
+}
+```
+
+`advisory` and `reason` are required. `package` limits the rule to that package name;
+`expires` uses `YYYY-MM-DD` and stops applying after that date. Ignored findings are
+reported separately in human and JSON output and do not trip `--fail-on`.
+
 ## Reusable workflow
 
 ```yaml
