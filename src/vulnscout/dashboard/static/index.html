@@ -233,6 +233,40 @@
 
   .stop-button:hover { background: #2a343c; }
 
+  .sync-block {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #37424b;
+  }
+
+  .sync-status {
+    margin: 0 0 0.4rem;
+    min-height: 2.7em;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--rail-soft);
+  }
+
+  .sync-status.error { color: #ffb4a8; }
+
+  .sync-button {
+    width: 100%;
+    min-height: 2.25rem;
+    border: 1px solid #6c747a;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--rail-ink);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .sync-button:hover:not(:disabled) { background: #2a343c; }
+
+  .sync-button:disabled { opacity: 0.55; cursor: not-allowed; }
+
   .hint {
     font-size: 0.75rem;
     color: var(--rail-soft);
@@ -1104,6 +1138,7 @@
   @media (pointer: coarse) {
     .scan-button,
     .stop-button,
+    .sync-button,
     .tool-button,
     .package-toggle-button,
     .fix-toggle,
@@ -1217,7 +1252,12 @@ pyspark==2.4.0</textarea>
           </select>
         </div>
       </details>
-      <p class="hint">Advisory data lives in local SQLite. Refresh it with <code>vulnscout sync -r requirements.txt --kev</code>.</p>
+      <div class="sync-block">
+        <p class="field-label">Advisory data</p>
+        <p class="sync-status" id="sync-status" role="status" aria-live="polite">Checking local data...</p>
+        <button type="button" class="sync-button" id="sync-button">Refresh data</button>
+        <p class="hint">Downloads public OSV and KEV data only. Your dependency list stays local.</p>
+      </div>
       <p class="rail-status" id="rail-status">Ready. Local mode, no network.</p>
     </form>
   </aside>
@@ -1337,6 +1377,9 @@ pyspark==2.4.0</textarea>
   var errorText = $("error-text");
   var retryButton = $("retry-button");
   var railStatus = $("rail-status");
+  var syncButton = $("sync-button");
+  var syncStatus = $("sync-status");
+  var syncBusy = false;
   var scanStatus = $("scan-status");
   var statusLine = $("scan-status-line");
   var staleNote = $("stale-note");
@@ -1400,7 +1443,7 @@ pyspark==2.4.0</textarea>
     if (!busy) {
       railStatus.textContent = online
         ? "Online mode. Matched advisories go to " + providerLabel + "."
-        : "Ready. Local mode, no network.";
+        : "Ready. Local mode. Model calls stay local.";
     }
   }
 
@@ -1456,6 +1499,20 @@ pyspark==2.4.0</textarea>
     }
   });
 
+  function setSyncStatus(message, isError) {
+    syncStatus.textContent = message;
+    syncStatus.classList.toggle("error", Boolean(isError));
+  }
+
+  function formatUpdated(value) {
+    var when = new Date(value);
+    return isNaN(when.getTime()) ? value : when.toLocaleString();
+  }
+
+  function showDataDate(value) {
+    dataDate.textContent = "Data last updated " + formatUpdated(value);
+  }
+
   fetch("/health")
     .then(function (response) { return response.json(); })
     .then(function (health) {
@@ -1466,13 +1523,61 @@ pyspark==2.4.0</textarea>
         $("optin-provider").textContent = health.online_provider;
       }
       if (health.data_updated_at) {
-        var when = new Date(health.data_updated_at);
-        dataDate.textContent = isNaN(when.getTime())
-          ? "Data updated " + health.data_updated_at
-          : "Data last updated " + when.toLocaleString();
+        showDataDate(health.data_updated_at);
+        if (!syncBusy) {
+          setSyncStatus("Data last updated " + formatUpdated(health.data_updated_at));
+        }
+      } else if (!syncBusy) {
+        dataDate.textContent = "";
+        setSyncStatus("No advisory data yet. Refresh before scanning.");
       }
     })
-    .catch(function () { /* keep the generic provider label */ });
+    .catch(function () {
+      if (!syncBusy) setSyncStatus("Data status unavailable. Refresh before scanning.");
+    });
+
+  syncButton.addEventListener("click", function () {
+    if (syncBusy) return;
+    syncBusy = true;
+    syncButton.disabled = true;
+    syncButton.textContent = "Syncing...";
+    setSyncStatus("Downloading public OSV and KEV data...");
+    fetch("/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requirements_text: $("requirements").value,
+        filename: currentFilename,
+        kev: true,
+        allow_network: true
+      })
+    })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) {
+            throw new Error(data.detail || ("Sync failed (" + response.status + ")"));
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        syncBusy = false;
+        syncButton.disabled = false;
+        syncButton.textContent = "Refresh data";
+        if (data.data_updated_at) showDataDate(data.data_updated_at);
+        var ecosystems = (data.ecosystems || []).join(", ");
+        setSyncStatus(
+          "Synced " + data.advisories + " advisories and " + data.kev +
+          " KEV entries for " + ecosystems + "."
+        );
+      })
+      .catch(function (error) {
+        syncBusy = false;
+        syncButton.disabled = false;
+        syncButton.textContent = "Refresh data";
+        setSyncStatus("Sync failed: " + error.message, true);
+      });
+  });
 
   function el(tag, className, text) {
     var node = document.createElement(tag);

@@ -53,6 +53,8 @@ def dashboard_url(tmp_path_factory):
         PACKAGES, {"results": [osv["results"][0], osv["results"][4]]}
     )
     store.upsert_kev_json(json.loads((FIXTURES / "kev_sample.json").read_text(encoding="utf-8")))
+    store.sync_ecosystems = lambda ecosystems, client=None: 7
+    store.sync_kev = lambda client=None, url=None: 2
     settings = Settings(mode="local", db_path=tmp / "layout.db")
     app = create_app(settings, store=store, llm_client=StaticLLMClient())
     sock = socket.socket()
@@ -96,7 +98,7 @@ def scan(page, url):
 def test_dashboard_width_sweep_and_live_resize(dashboard_url, browser):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     scan(page, dashboard_url)
-    for width in (320, 390, 640, 768, 1024, 1280, 1920):
+    for width in (320, 375, 390, 640, 768, 1024, 1280, 1440, 1920):
         page.set_viewport_size({"width": width, "height": 900})
         page.wait_for_timeout(80)
         result = page.evaluate(
@@ -164,6 +166,7 @@ def test_dashboard_coarse_pointer_targets_and_file_input(dashboard_url, browser)
           const font = (selector) => getComputedStyle(document.querySelector(selector)).fontSize;
           return {
             scan: height('#scan-button'),
+            sync: height('#sync-button'),
             file: height('#dependency-file'),
             search: height('#package-search'),
             select: height('#severity-filter'),
@@ -182,6 +185,7 @@ def test_dashboard_coarse_pointer_targets_and_file_input(dashboard_url, browser)
     )
     for control in (
         "scan",
+        "sync",
         "file",
         "search",
         "select",
@@ -216,6 +220,39 @@ def test_reduced_motion_clears_kev_highlight(dashboard_url, browser):
     page.wait_for_timeout(1600)
     assert page.locator(".record.is-fresh").count() == 0
     context.close()
+
+
+def test_dashboard_sync_refresh_states(dashboard_url, browser):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.goto(dashboard_url, wait_until="load")
+    page.wait_for_function(
+        "() => document.getElementById('sync-status').textContent.includes('Data last updated')"
+    )
+    page.click("#sync-button")
+    page.wait_for_function(
+        "() => document.getElementById('sync-status').textContent.includes('Synced')"
+    )
+    status = page.locator("#sync-status").text_content() or ""
+    assert "7 advisories" in status
+    assert "2 KEV" in status
+    assert page.locator("#sync-button").is_enabled()
+    assert page.locator("#sync-button").text_content() == "Refresh data"
+
+    page.route(
+        "**/sync",
+        lambda route: route.fulfill(
+            status=502,
+            content_type="application/json",
+            body=json.dumps({"detail": "Sync failed: offline"}),
+        ),
+    )
+    page.click("#sync-button")
+    page.wait_for_function(
+        "() => document.getElementById('sync-status').textContent.includes('Sync failed')"
+    )
+    assert page.locator("#sync-button").is_enabled()
+    assert page.locator("#sync-button").text_content() == "Refresh data"
+    page.close()
 
 
 def test_glossary_explains_security_terms(dashboard_url, browser):
