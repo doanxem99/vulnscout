@@ -55,11 +55,12 @@ matter, why, and what to do first, with a source next to every claim.
 | Internet | not needed | required |
 | Cost | free | paid per question |
 | Model-call data | none leaves the machine | your question, package names and versions, and matched advisories to the model provider |
-| Sync data | package names and versions to `api.osv.dev`; `--kev` fetches CISA KEV | same |
+| Sync data | downloads public OSV ecosystem archives; dependency list not sent; `--kev` fetches CISA KEV | same |
 
-`vulnscout sync` sends package names and versions to `api.osv.dev` and, with `--kev`, fetches
-the CISA KEV list. Local model calls send nothing remote; online model calls send the
-question, package names and versions, and matched advisories to the configured provider.
+`vulnscout sync` downloads public OSV ecosystem archives and, with `--kev`, fetches the CISA
+KEV list; it does not send your dependency list. Local model calls send nothing remote; online
+model calls send the question, package names and versions, and matched advisories to the
+configured provider.
 Online mode is off until you turn it on, and the notice names the provider that will receive
 the text (the dashboard reads it from `GET /health`). Both modes speak an OpenAI-compatible
 interface, so switching is configuration.

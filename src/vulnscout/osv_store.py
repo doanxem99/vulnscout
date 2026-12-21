@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import tempfile
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +21,8 @@ from vulnscout.models import Advisory, AffectedRange, Package, normalize_name
 
 OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 OSV_VULN_URL = "https://api.osv.dev/v1/vulns"
+OSV_BULK_BASE = "https://osv-vulnerabilities.storage.googleapis.com"
+OSV_BULK_ECOSYSTEMS = ("PyPI", "npm", "Go", "crates.io", "RubyGems", "Packagist")
 USER_AGENT = f"VulnScout/{__version__} (local Python dependency scanner)"
 KEV_FALLBACK_URL = (
     "https://raw.githubusercontent.com/cisagov/kev-data/main/"
@@ -192,6 +196,10 @@ class OSVStore:
                     synced_at TEXT NOT NULL,
                     PRIMARY KEY (ecosystem, package_name, version)
                 );
+                CREATE TABLE IF NOT EXISTS synced_ecosystems (
+                    ecosystem TEXT PRIMARY KEY,
+                    synced_at TEXT NOT NULL
+                );
                 """
             )
             columns = [row[1] for row in conn.execute("PRAGMA table_info(package_index)")]
@@ -253,16 +261,97 @@ class OSVStore:
                     "SELECT ecosystem, package_name, version FROM synced_packages"
                 ).fetchall()
             )
+            ecosystems = {
+                row[0]
+                for row in conn.execute("SELECT ecosystem FROM synced_ecosystems")
+            }
         return [
             package
             for package in packages
-            if (
+            if package.ecosystem not in ecosystems
+            and (
                 package.ecosystem,
                 normalize_name(package.name, package.ecosystem),
                 package.version,
             )
             not in covered
         ]
+
+    def _ingest_ecosystem_zip(self, archive_file, ecosystem: str) -> int:
+        now = datetime.now(timezone.utc).isoformat()
+        stored = 0
+        with zipfile.ZipFile(archive_file) as archive, self._connect() as conn:
+            for name in archive.namelist():
+                if not name.endswith(".json"):
+                    continue
+                try:
+                    raw = json.loads(archive.read(name))
+                except ValueError:
+                    continue
+                if not isinstance(raw, dict) or not raw.get("id"):
+                    continue
+                advisory_id = raw["id"]
+                if raw.get("withdrawn"):
+                    self._delete_advisory(conn, advisory_id)
+                    continue
+                conn.execute(
+                    "INSERT OR REPLACE INTO advisories VALUES (?, ?, ?)",
+                    (advisory_id, json.dumps(raw), now),
+                )
+                stored += 1
+                for affected in raw.get("affected", []):
+                    package = affected.get("package") or {}
+                    if package.get("ecosystem") != ecosystem:
+                        continue
+                    package_name = package.get("name")
+                    if not package_name:
+                        continue
+                    conn.execute(
+                        "INSERT OR IGNORE INTO package_index VALUES (?, ?, ?)",
+                        (
+                            ecosystem,
+                            normalize_name(package_name, ecosystem),
+                            advisory_id,
+                        ),
+                    )
+            conn.execute(
+                "INSERT OR REPLACE INTO synced_ecosystems VALUES (?, ?)",
+                (ecosystem, now),
+            )
+        return stored
+
+    def sync_ecosystem(
+        self, ecosystem: str, client: httpx.Client | None = None
+    ) -> int:
+        if ecosystem not in OSV_BULK_ECOSYSTEMS:
+            raise ValueError(f"unsupported OSV bulk ecosystem: {ecosystem}")
+        owned = client is None
+        client = client or httpx.Client(
+            timeout=300,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
+        )
+        url = f"{OSV_BULK_BASE}/{ecosystem}/all.zip"
+        try:
+            with tempfile.TemporaryFile() as archive_file:
+                with client.stream("GET", url) as response:
+                    response.raise_for_status()
+                    for chunk in response.iter_bytes():
+                        if chunk:
+                            archive_file.write(chunk)
+                archive_file.seek(0)
+                return self._ingest_ecosystem_zip(archive_file, ecosystem)
+        finally:
+            if owned:
+                client.close()
+
+    def sync_ecosystems(
+        self, ecosystems: list[str], client: httpx.Client | None = None
+    ) -> int:
+        total = 0
+        for ecosystem in dict.fromkeys(ecosystems):
+            total += self.sync_ecosystem(ecosystem, client=client)
+        return total
 
     def upsert_advisories_from_osv_batch(
         self, packages: list[Package], batch_json: dict

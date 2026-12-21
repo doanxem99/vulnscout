@@ -151,6 +151,7 @@ def test_online_notice_lists_package_names_and_versions():
     assert "package names and versions" in notice
     assert "only the question and matched advisories" not in notice
     assert "sync" in notice
+    assert "without sending your dependency list" in notice
 
 
 def test_api_notice_distinguishes_model_calls_from_osv_sync(tmp_path: Path):
@@ -161,6 +162,7 @@ def test_api_notice_distinguishes_model_calls_from_osv_sync(tmp_path: Path):
     notice = data["notice"]
     assert "remote model" in notice
     assert "sync" in notice
+    assert "without sending your dependency list" in notice
     assert "Nothing leaves it" not in notice
 
 

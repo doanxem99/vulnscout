@@ -86,6 +86,70 @@ def test_store_indexes_npm_and_go_separately(tmp_path: Path):
     assert store.get_advisories_for_package("golang.org/x/text", "PyPI") == []
 
 
+def test_sync_ecosystems_ingests_bulk_zip_and_marks_ecosystem_covered(tmp_path: Path):
+    import io
+    import zipfile
+
+    import httpx
+
+    store = _store(tmp_path)
+    raw = {
+        "id": "BULK-1",
+        "summary": "Bulk advisory",
+        "affected": [
+            {
+                "package": {"ecosystem": "PyPI", "name": "demo-a"},
+                "ranges": [
+                    {"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "2.0.0"}]}
+                ],
+            },
+            {
+                "package": {"ecosystem": "PyPI", "name": "demo-b"},
+                "versions": ["1.0.0"],
+            },
+            {
+                "package": {"ecosystem": "npm", "name": "other"},
+                "versions": ["1.0.0"],
+            },
+        ],
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("BULK-1.json", json.dumps(raw))
+    seen_urls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        return httpx.Response(200, content=buffer.getvalue())
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        count = store.sync_ecosystems(["PyPI", "PyPI"], client=client)
+    assert count == 1
+    assert seen_urls == [
+        "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip"
+    ]
+    assert [a.id for a in store.get_advisories_for_package("demo-a")] == ["BULK-1"]
+    assert [a.id for a in store.get_advisories_for_package("demo-b")] == ["BULK-1"]
+    assert store.get_advisories_for_package("other", "npm") == []
+    assert store.unsynced_packages([Package("unseen", "9.9.9", "unseen==9.9.9")]) == []
+
+
+def test_sync_ecosystems_failure_does_not_mark_coverage(tmp_path: Path):
+    import httpx
+
+    store = _store(tmp_path)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "boom"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.HTTPError):
+            store.sync_ecosystems(["PyPI"], client=client)
+    assert store.unsynced_packages([Package("demo-a", "1.0.0", "demo-a==1.0.0")]) == [
+        Package("demo-a", "1.0.0", "demo-a==1.0.0")
+    ]
+
+
 def test_sync_chunks_queries_at_1000(tmp_path: Path):
     import httpx
 
