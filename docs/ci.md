@@ -27,7 +27,9 @@ Levels: `kev` (only advisories in the CISA KEV list), `critical`, `high`, `mediu
 `any`. `high` includes critical; `medium` includes high and critical.
 
 SBOM files are written even when the gate fails, so the artifacts are available for the
-failing run. CycloneDX is JSON 1.5; SPDX is tag-value 2.3.
+failing run. CycloneDX is JSON 1.5; SPDX is tag-value 2.3. Pass `--sarif <path>` to write a
+SARIF 2.1.0 report for `github/codeql-action/upload-sarif`; locations point at the dependency
+file because OSV findings have no source line.
 
 ## Ignore file
 
@@ -90,6 +92,8 @@ code and the newest rules.
 
 ## What it does not do
 
-- No SARIF or GitHub code-scanning upload: OSV findings have no source location to point at.
+- The reusable workflow does not upload SARIF yet; pass the CLI `--sarif` output to
+  `github/codeql-action/upload-sarif` if you need code-scanning annotations. Findings point
+  at the dependency file, not a source line.
 - No automatic fix, upgrade or PR creation.
 - SBOM contents reflect the OSV snapshot at sync time.

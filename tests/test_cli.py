@@ -239,6 +239,53 @@ def test_cli_unwritable_sbom_exits_2(tmp_path: Path, capsys):
     assert "Cannot write SBOM" in capsys.readouterr().err
 
 
+def test_cli_scan_writes_sarif_report(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    sarif = tmp_path / "results.sarif"
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--fail-on",
+            "high",
+            "--sarif",
+            str(sarif),
+        ]
+    )
+    assert code == 1
+    assert "SARIF written to" in capsys.readouterr().err
+    document = json.loads(sarif.read_text(encoding="utf-8"))
+    assert document["version"] == "2.1.0"
+    results = document["runs"][0]["results"]
+    assert results
+    assert any(item["ruleId"] == "GHSA-4x9r-j582-cgr8" for item in results)
+    first = results[0]
+    assert first["properties"]["package"] == "pyspark"
+    assert first["properties"]["version"] == "2.4.0"
+    assert (
+        first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        == str(req)
+    )
+
+
+def test_cli_unwritable_sarif_exits_2(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("flask==3.0.0\n", encoding="utf-8")
+    missing = tmp_path / "missing-dir" / "results.sarif"
+    code = main(
+        ["scan", "-r", str(req), "--db", str(db), "--no-llm", "--sarif", str(missing)]
+    )
+    assert code == 2
+    assert "Cannot write SARIF" in capsys.readouterr().err
+
+
 def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
     assert main(["scan", "--db", str(tmp_path / "x.db"), "--no-llm"]) == 2
     assert "Source error" in capsys.readouterr().err
