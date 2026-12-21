@@ -244,6 +244,147 @@ def test_cli_scan_needs_a_source(tmp_path: Path, capsys):
     assert "Source error" in capsys.readouterr().err
 
 
+def test_cli_ignore_file_relieves_gate_and_reports_json(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    ignore = tmp_path / ".vulnscout-ignore"
+    ignore.write_text(
+        json.dumps(
+            {
+                "ignores": [
+                    {
+                        "advisory": "GHSA-4x9r-j582-cgr8",
+                        "package": "pyspark",
+                        "reason": "Accepted risk",
+                        "expires": "2999-12-31",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--fail-on",
+            "kev",
+            "--ignore",
+            str(ignore),
+            "--json",
+        ]
+    )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    active_ids = {finding["advisory"]["id"] for finding in payload["findings"]}
+    assert "GHSA-4x9r-j582-cgr8" not in active_ids
+    assert payload["ignored_findings"][0]["advisory"]["id"] == "GHSA-4x9r-j582-cgr8"
+    assert payload["ignored_findings"][0]["ignore"]["reason"] == "Accepted risk"
+    assert payload["ignored_findings"][0]["ignore"]["expires"] == "2999-12-31"
+
+
+def test_cli_ignore_default_file_and_human_output(tmp_path: Path, monkeypatch, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".vulnscout-ignore").write_text(
+        json.dumps(
+            {
+                "ignores": [
+                    {
+                        "advisory": "GHSA-4x9r-j582-cgr8",
+                        "reason": "Accepted risk",
+                        "expires": "2999-12-31",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(["scan", "-r", str(req), "--db", str(db), "--no-llm", "--fail-on", "kev"])
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "Ignored findings: 1" in out
+    assert "Reason: Accepted risk" in out
+    assert "Expires: 2999-12-31" in out
+
+
+def test_cli_expired_ignore_keeps_gate_tripped(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    ignore = tmp_path / "ignore.json"
+    ignore.write_text(
+        json.dumps(
+            {
+                "ignores": [
+                    {
+                        "advisory": "GHSA-4x9r-j582-cgr8",
+                        "reason": "Expired risk",
+                        "expires": "2000-01-01",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--fail-on",
+            "kev",
+            "--ignore",
+            str(ignore),
+            "--json",
+        ]
+    )
+
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ignored_findings"] == []
+    assert payload["findings"]
+
+
+def test_cli_invalid_ignore_file_exits_2(tmp_path: Path, capsys):
+    db = _db(tmp_path)
+    req = tmp_path / "requirements.txt"
+    req.write_text("pyspark==2.4.0\n", encoding="utf-8")
+    ignore = tmp_path / "ignore.json"
+    ignore.write_text('{"ignores": [{"advisory": "GHSA-4x9r-j582-cgr8"}]}', encoding="utf-8")
+
+    code = main(
+        [
+            "scan",
+            "-r",
+            str(req),
+            "--db",
+            str(db),
+            "--no-llm",
+            "--ignore",
+            str(ignore),
+        ]
+    )
+
+    assert code == 2
+    assert "Ignore error" in capsys.readouterr().err
+
+
 def test_prompts_are_ecosystem_neutral():
     from vulnscout.llm.prompts import _SYSTEM_EXPLAIN, _SYSTEM_QA
 

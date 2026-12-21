@@ -94,3 +94,54 @@ def test_ask_packages_returns_a_cited_answer(tmp_path: Path):
     assert answer.answer
     assert answer.citations
     assert not answer.refused
+
+
+def test_scan_packages_separates_ignored_findings_and_skips_explanations(tmp_path: Path):
+    from vulnscout.ignores import IgnoreRule
+
+    store = _store(tmp_path)
+    packages = [Package("requests", "2.25.0", "requests==2.25.0")]
+    probe = scan_packages(packages, store, explain=False)
+    ignored_id = probe.findings[0].advisory.id
+    rule = IgnoreRule(ignored_id, "accepted risk")
+
+    client = CitingClient()
+    result = scan_packages(packages, store, client=client, ignore_rules=[rule])
+
+    assert all(finding.advisory.id != ignored_id for finding in result.findings)
+    assert [item.finding.advisory.id for item in result.ignored_findings] == [ignored_id]
+    assert result.ignored_findings[0].rule == rule
+    assert len(result.explanations) == len(result.findings)
+    assert client.calls == len(result.findings)
+
+
+def test_scan_packages_gate_ignores_suppressed_findings(tmp_path: Path):
+    from vulnscout.ignores import IgnoreRule
+    from vulnscout.pipeline import gate_failures
+
+    store = _store(tmp_path)
+    packages = [Package("pyspark", "2.4.0", "pyspark==2.4.0")]
+    probe = scan_packages(packages, store, explain=False)
+    high_ids = {finding.advisory.id for finding in gate_failures(probe.findings, "high")}
+    assert high_ids
+    rules = [IgnoreRule(advisory_id, "accepted risk") for advisory_id in high_ids]
+
+    result = scan_packages(packages, store, explain=False, ignore_rules=rules)
+
+    assert gate_failures(result.findings, "high") == []
+    assert {item.finding.advisory.id for item in result.ignored_findings} == high_ids
+
+
+def test_scan_packages_ignored_package_is_not_reported_as_no_match(tmp_path: Path):
+    from vulnscout.ignores import IgnoreRule
+
+    store = _store(tmp_path)
+    packages = [Package("pyspark", "2.4.0", "pyspark==2.4.0")]
+    probe = scan_packages(packages, store, explain=False)
+    rules = [IgnoreRule(finding.advisory.id, "accepted risk") for finding in probe.findings]
+
+    result = scan_packages(packages, store, explain=False, ignore_rules=rules)
+
+    assert result.findings == []
+    assert result.ignored_findings
+    assert "pyspark" not in result.no_match
