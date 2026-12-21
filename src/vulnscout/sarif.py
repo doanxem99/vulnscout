@@ -27,6 +27,8 @@ def _rule(finding: Finding) -> dict:
         "properties": {
             "severity": advisory.severity,
             "cvss_score": advisory.cvss_score,
+            "epss_score": advisory.epss_score,
+            "epss_percentile": advisory.epss_percentile,
             "fixed_version": advisory.fixed_version,
         },
     }
@@ -69,6 +71,8 @@ def sarif_json(
                     "in_kev": finding.in_kev,
                     "fixed_version": advisory.fixed_version,
                     "resolved_from": finding.package.resolved_from,
+                    "epss_score": advisory.epss_score,
+                    "epss_percentile": advisory.epss_percentile,
                 },
             }
         )

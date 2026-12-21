@@ -50,6 +50,8 @@ class Advisory:
     severity_label: str = ""
     package_ecosystem: str = "PyPI"
     affected_versions: tuple[str, ...] = ()
+    epss_score: float | None = None
+    epss_percentile: float | None = None
 
     @property
     def severity(self) -> str:

@@ -103,6 +103,10 @@ Local explanations need Ollama running. Without it, the scan still matches and r
 each explanation is replaced by a deterministic fallback that says the model was
 unreachable. `--no-llm` skips explanation calls entirely.
 
+Ranking uses CISA KEV, CVSS v3/v4 base scores, EPSS exploit likelihood when synced, and
+fix availability. Run `vulnscout sync --epss` after syncing advisories to ingest EPSS
+scores; without EPSS data the ranking falls back to severity and reports `EPSS unavailable`.
+
 If `cisa.gov` rejects the KEV download (it can return 403 for some networks), the sync
 falls back to CISA's official GitHub mirror and prints the source it used.
 
@@ -156,6 +160,7 @@ vulnscout scan --installed
 
 ```bash
 vulnscout sync -r requirements.txt --kev      # refresh OSV advisories and the KEV list
+vulnscout sync --epss                         # refresh EPSS exploit-likelihood scores
 vulnscout sync -r pyproject.toml --kev        # any supported input works here too
 vulnscout scan -r requirements.txt            # ranked action list with sources
 vulnscout scan -r pyproject.toml              # same, from project metadata

@@ -653,6 +653,31 @@ def test_cli_sync_requires_an_action(tmp_path: Path, capsys):
     assert "Nothing to do" in capsys.readouterr().err
 
 
+def test_cli_sync_epss(tmp_path: Path, monkeypatch, capsys):
+    from vulnscout import cli
+
+    monkeypatch.setattr(cli.OSVStore, "sync_epss", lambda self, client=None: 3)
+    assert main(["sync", "--epss", "--db", str(tmp_path / "epss.db")]) == 0
+    assert "Synced 3 EPSS" in capsys.readouterr().out
+
+
+def test_cli_scan_human_shows_epss(tmp_path: Path, capsys):
+    import sqlite3
+
+    db = _db(tmp_path)
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO epss VALUES (?, ?, ?, ?)",
+            ("CVE-2023-32681", 0.02974, 0.87981, "2026-12-21"),
+        )
+    req = tmp_path / "requirements.txt"
+    req.write_text("requests==2.25.0\n", encoding="utf-8")
+    assert main(["scan", "-r", str(req), "--db", str(db), "--no-llm"]) == 0
+    out = capsys.readouterr().out
+    assert "EPSS: 3.0%" in out
+    assert "percentile 88%" in out
+
+
 def test_cli_reports_network_failure_without_traceback(tmp_path: Path, monkeypatch, capsys):
     import httpx
 
