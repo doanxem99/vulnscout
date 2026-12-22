@@ -6,7 +6,8 @@ matter, why, and what to do first, with a source next to every claim.
 
 ## Demos
 
-- `demos/vulnscout-full-demo.mp4` — full tour in four recorded parts: scan and read, triage and choose the fix, ask a follow-up, and load `Cargo.lock` and `composer.lock` through the file picker (2 min 04 s).
+- `demos/vulnscout-full-demo.mp4` — full tour in five recorded parts: scan and read, triage and choose the fix, ask a follow-up, load `Cargo.lock` and `composer.lock` through the file picker, and refresh public OSV/KEV data from the dashboard (2 min 22 s).
+- `demos/vulnscout-workflow.mp4` — terminal workflow clip: ignore a documented risk, gate only new findings against a baseline, write SARIF, and show EPSS exploit likelihood in ranking (22 s).
 - `demos/vulnscout-gate.mp4` — terminal gate: sync, scan a pyproject with `--fail-on high`, exit 1, SBOMs written anyway (51 s).
 
 ## Screenshots
