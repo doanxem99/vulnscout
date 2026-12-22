@@ -14,7 +14,7 @@ on:
       vulnscout-source:
         description: pip requirement used to install VulnScout
         type: string
-        default: "vulnscout==0.9.7"
+        default: "vulnscout==0.9.8"
 
 permissions:
   contents: read
