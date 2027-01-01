@@ -36,7 +36,7 @@ jobs:
       - name: Install VulnScout
         run: pip install "$VULNSCOUT_SOURCE"
       - name: Cache VulnScout database
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/vulnscout.db*
           key: vulnscout-db-${{ runner.os }}-${{ hashFiles(inputs.requirements-path) }}
